@@ -220,14 +220,30 @@ export class ContentTransferClient {
   }
 }
 
-function normalizeItemTransferState(state: string): ItemTransferState {
-  if (!state) return "Unknown" as ItemTransferState;
-  const s = state.trim().toLowerCase();
-  if (s === "finished" || s === "completed") return ItemTransferState.Completed;
-  if (s === "failed") return ItemTransferState.Failed;
-  if (s === "inprogress") return ItemTransferState.InProgress;
-  if (s === "queued") return ItemTransferState.Queued;
-  return state as ItemTransferState;
+function extractNumber(obj: any, keys: string[]): number | undefined {
+  if (!obj || typeof obj !== "object") return undefined;
+  for (const k of keys) {
+    if (obj[k] !== undefined && obj[k] !== null && typeof obj[k] === "number") {
+      return obj[k];
+    }
+  }
+  return undefined;
+}
+
+function normalizeItemTransferState(state: any): ItemTransferState {
+  if (!state) return ItemTransferState.InProgress;
+  const str = String(state).trim();
+  const s = str.toLowerCase().replace(/[\s_\-]+/g, "");
+  if (s === "finished" || s === "completed" || s === "done" || s === "success" || s === "succeeded") {
+    return ItemTransferState.Completed;
+  }
+  if (s === "failed" || s === "error" || s === "errored" || s === "cancelled") {
+    return ItemTransferState.Failed;
+  }
+  if (s === "queued" || s === "pending" || s === "waiting" || s === "scheduled") {
+    return ItemTransferState.Queued;
+  }
+  return ItemTransferState.InProgress;
 }
 
 // ============================================================================
@@ -284,14 +300,20 @@ export class ItemTransferClient {
             sourceName: "content-transfer-mock-87654321.raif",
             databaseName: "master",
             state: ItemTransferState.Completed,
-            consumeDate: new Date().toISOString()
+            consumeDate: new Date().toISOString(),
+            processedItems: 45,
+            totalItems: 45,
+            failedItems: 0
           },
           {
             id: "consumed.mock.002",
             sourceName: "content-transfer-mock-11223344.raif",
             databaseName: "master",
             state: ItemTransferState.InProgress,
-            consumeDate: new Date().toISOString()
+            consumeDate: new Date().toISOString(),
+            processedItems: 15,
+            totalItems: 15,
+            failedItems: 0
           }
         ]
       };
@@ -306,16 +328,23 @@ export class ItemTransferClient {
     }
 
     const raw = await response.json();
+    const countKeys = ["ProcessedItems", "TransferredItemsCount", "ProcessedItemCount", "Processed", "ItemsProcessed", "TransferredCount"];
+    const totalKeys = ["TotalItems", "TotalItemsCount", "ItemCount", "Total", "ItemsTotal"];
+    const failedKeys = ["FailedItems", "FailedItemsCount", "FailedItemCount", "Failed"];
+
     return {
       page: raw.Page,
       pageSize: raw.PageSize,
       totalCount: raw.TotalCount,
       transfers: (raw.Transfers || []).map((t: any) => ({
-        id: t.Id,
-        sourceName: t.SourceName,
-        databaseName: t.DatabaseName,
-        state: normalizeItemTransferState(t.State || t.TransferState),
-        consumeDate: t.ConsumeDate || t.ConsumedDate
+        id: t.Id || t.id,
+        sourceName: t.SourceName || t.Name || t.BlobName || t.FileName || t.Source || "",
+        databaseName: t.DatabaseName || t.Database || "master",
+        state: normalizeItemTransferState(t.State || t.TransferState || t.Status || t.TransferStatus || t.ItemTransferState),
+        consumeDate: t.ConsumeDate || t.ConsumedDate || t.Created || t.Date,
+        processedItems: extractNumber(t, countKeys) ?? extractNumber(t.Progress, countKeys) ?? extractNumber(t.Status, countKeys) ?? 0,
+        totalItems: extractNumber(t, totalKeys) ?? extractNumber(t.Progress, totalKeys) ?? extractNumber(t.Status, totalKeys) ?? 0,
+        failedItems: extractNumber(t, failedKeys) ?? extractNumber(t.Progress, failedKeys) ?? extractNumber(t.Status, failedKeys) ?? 0
       }))
     };
   }
@@ -346,19 +375,39 @@ export class ItemTransferClient {
     }
 
     const raw = await response.json();
+    const countKeys = ["ProcessedItems", "TransferredItemsCount", "ProcessedItemCount", "Processed", "ItemsProcessed", "TransferredCount"];
+    const totalKeys = ["TotalItems", "TotalItemsCount", "ItemCount", "Total", "ItemsTotal"];
+    const failedKeys = ["FailedItems", "FailedItemsCount", "FailedItemCount", "Failed"];
+
     return {
-      id: raw.Id,
-      sourceName: raw.SourceName,
-      databaseName: raw.DatabaseName,
-      state: normalizeItemTransferState(raw.State || raw.TransferState),
-      consumeDate: raw.ConsumeDate || raw.ConsumedDate,
-      totalItems: raw.TotalItems || raw.TotalItemsCount || 0,
-      processedItems: raw.ProcessedItems || raw.TransferredItemsCount || 0,
-      skippedItems: raw.SkippedItems || 0,
-      failedItems: raw.FailedItems || 0,
+      id: raw.Id || raw.id || transferId,
+      sourceName: raw.SourceName || raw.Name || raw.BlobName || raw.FileName || raw.Source || "",
+      databaseName: raw.DatabaseName || raw.Database || "master",
+      state: normalizeItemTransferState(raw.State || raw.TransferState || raw.Status || raw.TransferStatus || raw.ItemTransferState),
+      consumeDate: raw.ConsumeDate || raw.ConsumedDate || raw.Created || raw.Date || new Date().toISOString(),
+      totalItems: extractNumber(raw, totalKeys) ?? extractNumber(raw.Progress, totalKeys) ?? extractNumber(raw.Status, totalKeys) ?? 0,
+      processedItems: extractNumber(raw, countKeys) ?? extractNumber(raw.Progress, countKeys) ?? extractNumber(raw.Status, countKeys) ?? 0,
+      skippedItems: raw.SkippedItems ?? raw.Skipped ?? 0,
+      failedItems: extractNumber(raw, failedKeys) ?? extractNumber(raw.Progress, failedKeys) ?? extractNumber(raw.Status, failedKeys) ?? 0,
       errors: raw.Errors || raw.ValidationErrors || [],
       warnings: raw.Warnings || []
     };
+  }
+
+  async getTransferredItemsCount(databaseName: string, sourceName: string): Promise<number> {
+    if (this.isMock) {
+      return 0;
+    }
+    try {
+      const cleanSource = sourceName.split("/").pop() || sourceName;
+      const path = `/transfers/databases/${encodeURIComponent(databaseName)}/sources/${encodeURIComponent(cleanSource)}/items?page=1&pageSize=1`;
+      const response = await this.request(path);
+      if (response.ok) {
+        const raw = await response.json();
+        return raw.TotalCount ?? raw.Total ?? raw.Count ?? (raw.Items || []).length ?? 0;
+      }
+    } catch (_) {}
+    return 0;
   }
 
   async startConsume(databaseName: string, options: { fileName?: string; blobName?: string }): Promise<string> {

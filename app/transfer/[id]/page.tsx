@@ -13,7 +13,7 @@ export default function TransferDetailPage() {
   const [events, setEvents] = useState<any[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [processedItems, setProcessedItems] = useState(0);
-  
+
   const [currentStep, setCurrentStep] = useState(1);
   const [streamingProgress, setStreamingProgress] = useState({ current: 0, total: 0 });
   const [importingProgress, setImportingProgress] = useState({ current: 0, total: 0 });
@@ -36,7 +36,10 @@ export default function TransferDetailPage() {
         const totalChunks = event.chunkSets.reduce((sum: number, cs: any) => sum + cs.chunkCount, 0);
         setStreamingProgress((prev) => ({ ...prev, total: totalChunks }));
       } else if (event.type === "chunk:transferred") {
-        setStreamingProgress((prev) => ({ ...prev, current: prev.current + 1 }));
+        setStreamingProgress((prev) => ({
+          ...prev,
+          current: event.transferredChunks !== undefined ? event.transferredChunks : Math.min(prev.current + 1, prev.total)
+        }));
       } else if (event.type === "consume:started") {
         setCurrentStep(4);
       } else if (event.type === "consume:polling") {
@@ -70,7 +73,7 @@ export default function TransferDetailPage() {
         sseActive = true;
         try {
           const event = JSON.parse(e.data);
-          
+
           // Deduplicate events in visual list
           setEvents((prev) => {
             if (prev.some((existing) => existing.timestamp === event.timestamp && existing.type === event.type)) {
@@ -136,14 +139,14 @@ export default function TransferDetailPage() {
 
   const handleCancel = async () => {
     if (!confirm("Are you sure you want to abort this content migration?")) return;
-    
+
     try {
       const res = await fetch(`/api/transfer?id=${transferId}`, { method: "DELETE" });
       if (res.ok) {
         setState("cancelled");
         setCurrentStep(0);
       }
-    } catch (_) {}
+    } catch (_) { }
   };
 
   const steps = [
@@ -183,31 +186,29 @@ export default function TransferDetailPage() {
         <div className="relative flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-6 lg:gap-0 pl-4 lg:pl-0">
           {/* Vertical connection line for mobile */}
           <div className="absolute left-9 top-4 bottom-4 w-0.5 bg-slate-200/50 z-0 lg:hidden"></div>
-          
+
           {/* Horizontal connection line for desktop */}
           <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-slate-200/50 -translate-y-1/2 z-0 hidden lg:block"></div>
-          
+
           {steps.map((s) => {
             const isCompleted = currentStep > s.num || state === "completed";
             const isActive = currentStep === s.num && state === "running";
-            
+
             return (
               <div key={s.num} className="flex flex-row lg:flex-col items-center z-10 gap-4 lg:gap-2">
                 <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all shrink-0 ${
-                    isCompleted
-                      ? "bg-emerald-600 text-white shadow-sm"
-                      : isActive
+                  className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all shrink-0 ${isCompleted
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : isActive
                       ? "bg-indigo-500 text-white border-2 border-white animate-pulse shadow-md"
                       : "bg-slate-100 text-slate-400 border border-slate-200/70"
-                  }`}
+                    }`}
                 >
                   {isCompleted ? <CheckCircle2 className="w-5 h-5" /> : s.num}
                 </div>
                 <span
-                  className={`text-xs font-bold text-left lg:text-center ${
-                    isActive ? "text-indigo-600" : isCompleted ? "text-emerald-600" : "text-slate-400"
-                  }`}
+                  className={`text-xs font-bold text-left lg:text-center ${isActive ? "text-indigo-600" : isCompleted ? "text-emerald-600" : "text-slate-400"
+                    }`}
                 >
                   {s.label}
                 </span>
@@ -221,7 +222,7 @@ export default function TransferDetailPage() {
       <div className="grid md:grid-cols-3 gap-6">
         <div className="glow-card p-6 rounded-xl md:col-span-2 space-y-6 bg-white/80">
           <h2 className="text-lg font-bold text-slate-800">Pipeline Workloads</h2>
-          
+
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
               <span className="text-slate-500 font-medium">Stream Chunks (Source ➜ Dest)</span>
@@ -250,9 +251,8 @@ export default function TransferDetailPage() {
               <div
                 className="bg-emerald-500 h-full transition-all duration-300"
                 style={{
-                  width: `${
-                    (importingProgress.current / (importingProgress.total || totalItems || 1)) * 100
-                  }%`,
+                  width: `${(importingProgress.current / (importingProgress.total || totalItems || 1)) * 100
+                    }%`,
                 }}
               ></div>
             </div>
@@ -263,7 +263,7 @@ export default function TransferDetailPage() {
         <div className="glow-card p-6 rounded-xl bg-white/80 flex flex-col justify-between">
           <div className="space-y-4">
             <span className="text-slate-400 text-xs font-semibold uppercase">Pipeline Status</span>
-            
+
             {state === "running" && (
               <div className="flex items-center gap-3 text-amber-600 font-bold text-lg">
                 <div className="w-3.5 h-3.5 rounded-full bg-amber-500 animate-ping"></div>
@@ -337,7 +337,7 @@ export default function TransferDetailPage() {
                 <span className="text-slate-400">Streaming chunk {e.chunkId} of chunkset {e.chunkSetId}...</span>
               )}
               {e.type === "chunk:transferred" && (
-                <span className="text-slate-400">Transferred chunk {e.chunkId} (Processed: {e.itemsProcessed}, Skipped: {e.itemsSkipped})</span>
+                <span className="text-slate-400">Uploaded chunk {e.chunkId} (Processed: {e.itemsProcessed}, Skipped: {e.itemsSkipped})</span>
               )}
               {e.type === "chunkset:completed" && (
                 <span className="text-emerald-400">Chunkset complete. Created destination .raif: {e.raifFileName}</span>
@@ -346,10 +346,10 @@ export default function TransferDetailPage() {
                 <span className="text-slate-550">Source side workspace cleanup completed.</span>
               )}
               {e.type === "consume:started" && (
-                <span className="text-amber-400 font-semibold">Began import process for file: {e.raifFileName} into database '{e.database}'</span>
+                <span className="text-amber-400 font-semibold">Began import process on destination server for file: {e.raifFileName} into database '{e.database}'</span>
               )}
               {e.type === "consume:polling" && (
-                <span className="text-slate-400">Import in progress. State: {e.state} (Processed items: {e.processedItems})</span>
+                <span className="text-slate-400">Import in progress. State: {e.state} (Total items: {e.totalItems || totalItems})</span>
               )}
               {e.type === "consume:completed" && (
                 <span className="text-emerald-400 font-semibold">Import complete! Items Processed: {e.processedItems}, Failures: {e.failedItems}</span>

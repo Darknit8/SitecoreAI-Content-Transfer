@@ -34,6 +34,8 @@ export interface CreateTransferConfig {
   transferId?: string;
   dataTrees: DataTree[];
   database?: string;
+  sourceEnv?: string;
+  destEnv?: string;
 }
 
 export enum TransferState {

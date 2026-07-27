@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CheckCircle2, AlertCircle, Terminal, XCircle, ArrowLeft, FolderTree, Clock, Calendar } from "lucide-react";
+import { CheckCircle2, AlertCircle, Terminal, XCircle, ArrowLeft, FolderTree, Clock, Calendar, ArrowRightLeft } from "lucide-react";
 
 export default function TransferDetailPage() {
   const params = useParams();
@@ -15,6 +15,8 @@ export default function TransferDetailPage() {
   const [processedItems, setProcessedItems] = useState(0);
   const [dataTrees, setDataTrees] = useState<any[]>([]);
   const [database, setDatabase] = useState<string>("master");
+  const [sourceEnv, setSourceEnv] = useState<string>("Dev");
+  const [destEnv, setDestEnv] = useState<string>("QA");
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [completedAt, setCompletedAt] = useState<string | null>(null);
 
@@ -39,6 +41,8 @@ export default function TransferDetailPage() {
         setCurrentStep(2);
         if (event.dataTrees) setDataTrees(event.dataTrees);
         if (event.database) setDatabase(event.database);
+        if (event.sourceEnv) setSourceEnv(event.sourceEnv);
+        if (event.destEnv) setDestEnv(event.destEnv);
       } else if (event.type === "transfer:ready") {
         setCurrentStep(3);
         setTotalItems(event.totalItems);
@@ -120,6 +124,8 @@ export default function TransferDetailPage() {
           .then((res) => res.json())
           .then((data) => {
             if (data) {
+              if (data.sourceEnv) setSourceEnv(data.sourceEnv);
+              if (data.destEnv) setDestEnv(data.destEnv);
               if (data.startedAt) setStartedAt(data.startedAt);
               if (data.completedAt) setCompletedAt(data.completedAt);
               if (data.dataTrees) setDataTrees(data.dataTrees);
@@ -186,7 +192,13 @@ export default function TransferDetailPage() {
           </button>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-800">Migration Live Monitor</h1>
-            <p className="text-xs text-slate-400">ID: {transferId}</p>
+            <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+              <span>ID: <code className="font-mono text-slate-700 font-semibold">{transferId}</code></span>
+              <span>•</span>
+              <span className="font-semibold text-indigo-600">{sourceEnv}</span>
+              <span className="text-slate-400">➜</span>
+              <span className="font-semibold text-purple-600">{destEnv}</span>
+            </div>
           </div>
         </div>
 
@@ -201,7 +213,7 @@ export default function TransferDetailPage() {
         )}
       </div>
 
-      {/* Start and Stop Execution Timestamps */}
+      {/* Start and Stop Execution Timestamps & Environment Info */}
       <div className="glow-card p-4 rounded-xl bg-white/80 border border-slate-200/60 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
         <div className="flex items-center gap-6 flex-wrap text-xs">
           <div className="flex items-center gap-2.5">
@@ -233,6 +245,22 @@ export default function TransferDetailPage() {
                       ? "Aborted"
                       : "—"}
               </span>
+            </div>
+          </div>
+
+          <div className="h-8 w-px bg-slate-200/60 hidden sm:block"></div>
+
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-purple-50 rounded-lg">
+              <ArrowRightLeft className="w-4 h-4 text-purple-600" />
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Environments</span>
+              <div className="flex items-center gap-1.5 font-semibold text-xs mt-0.5">
+                <span className="text-indigo-700 bg-indigo-50 border border-indigo-200/60 px-2 py-0.5 rounded font-bold">{sourceEnv}</span>
+                <span className="text-slate-400">➜</span>
+                <span className="text-purple-700 bg-purple-50 border border-purple-200/60 px-2 py-0.5 rounded font-bold">{destEnv}</span>
+              </div>
             </div>
           </div>
         </div>

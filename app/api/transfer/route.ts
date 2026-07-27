@@ -98,6 +98,8 @@ export async function POST(req: NextRequest) {
           transferId,
           dataTrees,
           database: database || "master",
+          sourceEnv,
+          destEnv,
         },
         {
           database: database || "master",

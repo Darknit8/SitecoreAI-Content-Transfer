@@ -86,7 +86,9 @@ export class TransferOrchestrator {
       await this.sourceClient.createTransfer(transferConfig);
       this.emit(this.createEvent("transfer:created", transferId, {
         dataTrees: transferConfig.dataTrees,
-        database
+        database,
+        sourceEnv: transferConfig.sourceEnv,
+        destEnv: transferConfig.destEnv
       }));
 
       // 2. Poll source until Complete

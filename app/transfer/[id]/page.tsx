@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CheckCircle2, AlertCircle, Terminal, XCircle, ArrowLeft, FolderTree, Clock, Calendar, ArrowRightLeft } from "lucide-react";
+import { CheckCircle2, AlertCircle, Terminal, XCircle, ArrowLeft, FolderTree, Clock, Calendar, ArrowRight } from "lucide-react";
 
 export default function TransferDetailPage() {
   const params = useParams();
@@ -213,9 +213,25 @@ export default function TransferDetailPage() {
         )}
       </div>
 
-      {/* Start and Stop Execution Timestamps & Environment Info */}
+      {/* Environment Info & Start/Stop Execution Timestamps */}
       <div className="glow-card p-4 rounded-xl bg-white/80 border border-slate-200/60 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
         <div className="flex items-center gap-6 flex-wrap text-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-purple-50 rounded-lg">
+              <ArrowRight className="w-4 h-4 text-purple-600" />
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Migration Environments</span>
+              <div className="flex items-center gap-1.5 font-semibold text-xs mt-0.5">
+                <span className="text-indigo-700 bg-indigo-50 border border-indigo-200/60 px-2 py-0.5 rounded font-bold">{sourceEnv}</span>
+                <span className="text-slate-400 font-bold">➜</span>
+                <span className="text-purple-700 bg-purple-50 border border-purple-200/60 px-2 py-0.5 rounded font-bold">{destEnv}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="h-8 w-px bg-slate-200/60 hidden sm:block"></div>
+
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-indigo-50 rounded-lg">
               <Calendar className="w-4 h-4 text-indigo-600" />
@@ -245,22 +261,6 @@ export default function TransferDetailPage() {
                       ? "Aborted"
                       : "—"}
               </span>
-            </div>
-          </div>
-
-          <div className="h-8 w-px bg-slate-200/60 hidden sm:block"></div>
-
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-purple-50 rounded-lg">
-              <ArrowRightLeft className="w-4 h-4 text-purple-600" />
-            </div>
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Environments</span>
-              <div className="flex items-center gap-1.5 font-semibold text-xs mt-0.5">
-                <span className="text-indigo-700 bg-indigo-50 border border-indigo-200/60 px-2 py-0.5 rounded font-bold">{sourceEnv}</span>
-                <span className="text-slate-400">➜</span>
-                <span className="text-purple-700 bg-purple-50 border border-purple-200/60 px-2 py-0.5 rounded font-bold">{destEnv}</span>
-              </div>
             </div>
           </div>
         </div>

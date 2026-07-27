@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
     const controller = new AbortController();
     activeOrchestrators.set(transferId, controller);
 
-    transferStore.create(transferId);
+    transferStore.create(transferId, { dataTrees, database, sourceEnv, destEnv });
 
     // Resolve real secrets from process.env if they were masked ("********") in body
     const realSource = { ...source };

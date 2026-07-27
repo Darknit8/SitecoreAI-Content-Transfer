@@ -5,6 +5,10 @@ export interface TransferProgress {
   state: "running" | "completed" | "failed";
   events: OrchestratorEvent[];
   startedAt: string;
+  dataTrees?: Array<{ itemPath: string; scope?: string; mergeStrategy?: string }>;
+  database?: string;
+  sourceEnv?: string;
+  destEnv?: string;
 }
 
 export interface MockHistoryRecord {
@@ -53,12 +57,13 @@ export function addMockHistoryRecord(record: MockHistoryRecord) {
 class TransferStore {
   private runs = new Map<string, TransferProgress>();
 
-  create(id: string): TransferProgress {
+  create(id: string, extra: Partial<TransferProgress> = {}): TransferProgress {
     const run: TransferProgress = {
       id,
       state: "running",
       events: [],
-      startedAt: new Date().toISOString()
+      startedAt: new Date().toISOString(),
+      ...extra
     };
     this.runs.set(id, run);
     return run;

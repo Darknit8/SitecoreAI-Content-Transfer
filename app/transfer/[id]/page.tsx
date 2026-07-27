@@ -150,7 +150,7 @@ export default function TransferDetailPage() {
           })
           .catch((err) => console.error("Status polling failed:", err));
       }
-    }, 1500);
+    }, 5000);
 
     return () => {
       if (eventSource) eventSource.close();

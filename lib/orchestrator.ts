@@ -76,7 +76,7 @@ export class TransferOrchestrator {
       return this.runMockSimulation(transferId, transferConfig, database, signal);
     }
 
-    const pollIntervalMs = options.pollIntervalMs || parseInt(process.env.SCT_POLL_INTERVAL_MS || "3000", 10);
+    const pollIntervalMs = options.pollIntervalMs || parseInt(process.env.SCT_POLL_INTERVAL_MS || "60000", 10);
     const maxPollAttempts = options.maxPollAttempts || parseInt(process.env.SCT_MAX_POLL_ATTEMPTS || "1200", 10);
 
     try {

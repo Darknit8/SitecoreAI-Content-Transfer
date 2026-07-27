@@ -434,11 +434,24 @@ export class ItemTransferClient {
       return { Message: "Successfully re-queued 0 failed files in Mock Mode." };
     }
 
-    const path = `/transfers/databases/${databaseName}/sources`;
-    const response = await this.request(path, { method: "PUT" });
+    const path = `/transfers/databases/${encodeURIComponent(databaseName)}/sources`;
+    let response = await this.request(path, { method: "PUT" });
+
+    // Fallback: If target Sitecore API rejects PUT with 405, try POST
+    if (response.status === 405) {
+      response = await this.request(path, { method: "POST" });
+    }
 
     if (!response.ok) {
       const errText = await response.text();
+      if (response.status === 405) {
+        throw new SitecoreApiError(
+          `Target Sitecore API returned 405 (Method Not Allowed). The endpoint '${path}' does not accept PUT/POST retry requests or no failed imports are currently queued on the target instance.`,
+          response.status,
+          path,
+          errText
+        );
+      }
       throw new SitecoreApiError(`Retry failed: ${response.statusText}`, response.status, path, errText);
     }
     return response.json();

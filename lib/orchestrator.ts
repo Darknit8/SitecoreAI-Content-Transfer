@@ -435,7 +435,17 @@ export class TransferOrchestrator {
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       attempts++;
 
-      await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
+      await this.delayWithHeartbeat(
+        pollIntervalMs,
+        10000,
+        () => this.emit(this.createEvent("consume:polling", transferId, {
+          state: ItemTransferState.InProgress,
+          processedItems: processed,
+          totalItems: 0,
+          isHeartbeat: true
+        })),
+        signal
+      );
 
       let transfer: any;
 
@@ -497,7 +507,8 @@ export class TransferOrchestrator {
       this.emit(this.createEvent("consume:polling", transferId, {
         state: transfer.state || ItemTransferState.InProgress,
         processedItems: processed,
-        totalItems: totalItems
+        totalItems: totalItems,
+        isSitecoreSync: true
       }));
 
       if (transfer.state === ItemTransferState.Completed || transfer.state === ItemTransferState.Failed) {
@@ -510,5 +521,20 @@ export class TransferOrchestrator {
 
     this.emit(this.createEvent("consume:completed", transferId, { raifFileName: fileName, processedItems: processed, failedItems: failed }));
     return { processed, failed };
+  }
+
+  private async delayWithHeartbeat(
+    totalDurationMs: number,
+    heartbeatIntervalMs: number,
+    onHeartbeat: () => void,
+    signal?: AbortSignal
+  ): Promise<void> {
+    const uiIntervalMs = Math.min(heartbeatIntervalMs, totalDurationMs);
+    const ticks = Math.max(1, Math.floor(totalDurationMs / uiIntervalMs));
+    for (let i = 0; i < ticks; i++) {
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      onHeartbeat();
+      await new Promise((resolve) => setTimeout(resolve, uiIntervalMs));
+    }
   }
 }

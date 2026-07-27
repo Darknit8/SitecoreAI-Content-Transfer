@@ -150,7 +150,7 @@ export default function TransferDetailPage() {
           })
           .catch((err) => console.error("Status polling failed:", err));
       }
-    }, 5000);
+    }, 10000);
 
     return () => {
       if (eventSource) eventSource.close();
@@ -385,16 +385,22 @@ export default function TransferDetailPage() {
             <div className="flex justify-between text-sm">
               <span className="text-slate-500 font-medium">Destination DB Import</span>
               <span className="font-bold text-slate-700">
-                {importingProgress.current} / {importingProgress.total || totalItems || "?"} Items
+                {state === "completed"
+                  ? `${processedItems || importingProgress.current || totalItems} Items Imported`
+                  : state === "failed" || state === "cancelled"
+                    ? "Import Stopped"
+                    : "Import In Progress..."}
               </span>
             </div>
             <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
               <div
-                className="bg-emerald-500 h-full transition-all duration-300"
-                style={{
-                  width: `${(importingProgress.current / (importingProgress.total || totalItems || 1)) * 100
-                    }%`,
-                }}
+                className={`h-full transition-all duration-500 ${
+                  state === "completed"
+                    ? "bg-emerald-500 w-full"
+                    : state === "failed" || state === "cancelled"
+                      ? "bg-rose-500 w-full"
+                      : "bg-emerald-500 w-full animate-pulse opacity-75"
+                }`}
               ></div>
             </div>
           </div>
@@ -462,14 +468,14 @@ export default function TransferDetailPage() {
           {events.length === 0 && (
             <div className="text-slate-500 italic">Waiting for event stream connectivity...</div>
           )}
-          {events.map((e, idx) => (
+          {events.filter((e) => !e.isHeartbeat).map((e, idx) => (
             <div key={idx} className="flex gap-4">
               <span className="text-slate-500">{new Date(e.timestamp).toLocaleTimeString()}</span>
               {e.type === "transfer:created" && (
                 <span className="text-cyan-400">Initialized content transfer operation.</span>
               )}
               {e.type === "transfer:polling" && (
-                <span className="text-slate-400">Source server packing content assets... State: {e.state}</span>
+                <span className="text-slate-400">Source server packaging content assets... State: {e.state}</span>
               )}
               {e.type === "transfer:ready" && (
                 <span className="text-emerald-400 font-semibold">Source packaging complete. Discovered {e.chunkSets.length} chunkset(s).</span>
@@ -478,7 +484,7 @@ export default function TransferDetailPage() {
                 <span className="text-slate-400">Streaming chunk {e.chunkId} of chunkset {e.chunkSetId}...</span>
               )}
               {e.type === "chunk:transferred" && (
-                <span className="text-slate-400">Uploaded chunk {e.chunkId} (Processed: {e.itemsProcessed}, Skipped: {e.itemsSkipped})</span>
+                <span className="text-slate-400">Uploaded chunk {e.chunkId}</span>
               )}
               {e.type === "chunkset:completed" && (
                 <span className="text-emerald-400">Chunkset complete. Created destination .raif: {e.raifFileName}</span>
@@ -490,7 +496,7 @@ export default function TransferDetailPage() {
                 <span className="text-amber-400 font-semibold">Began import process on destination server for file: {e.raifFileName} into database '{e.database}'</span>
               )}
               {e.type === "consume:polling" && (
-                <span className="text-slate-400">Import in progress. State: {e.state} (Total items: {e.totalItems || totalItems})</span>
+                <span className="text-cyan-300 font-semibold">⚡ [Sitecore API Sync 60s] Synced status with destination Sitecore API. State: {e.state}</span>
               )}
               {e.type === "consume:completed" && (
                 <span className="text-emerald-400 font-semibold">Import complete! Items Processed: {e.processedItems}, Failures: {e.failedItems}</span>

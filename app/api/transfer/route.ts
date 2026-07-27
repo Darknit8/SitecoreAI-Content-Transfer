@@ -198,5 +198,11 @@ export async function DELETE(req: NextRequest) {
   controller.abort();
   activeOrchestrators.delete(transferId);
 
+  const run = transferStore.get(transferId);
+  if (run) {
+    run.state = "failed";
+    run.completedAt = new Date().toISOString();
+  }
+
   return NextResponse.json({ cancelled: true });
 }

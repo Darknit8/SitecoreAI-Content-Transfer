@@ -5,6 +5,7 @@ export interface TransferProgress {
   state: "running" | "completed" | "failed";
   events: OrchestratorEvent[];
   startedAt: string;
+  completedAt?: string;
   dataTrees?: Array<{ itemPath: string; scope?: string; mergeStrategy?: string }>;
   database?: string;
   sourceEnv?: string;
@@ -79,22 +80,24 @@ class TransferStore {
       run.events.push(event);
       if (event.type === "transfer:complete") {
         run.state = "completed";
+        run.completedAt = event.timestamp || new Date().toISOString();
         // Dynamically add to mockHistory database when mock runs complete
         addMockHistoryRecord({
           id: `hist.mock.${event.transferId.substring(0, 8)}`,
-          sourceName: event.summary.raifFilesGenerated[0] || "content-transfer-migration.raif",
+          sourceName: event.summary?.raifFilesGenerated?.[0] || "content-transfer-migration.raif",
           databaseName: "master",
           state: "Completed",
-          consumeDate: new Date().toISOString()
+          consumeDate: run.completedAt
         });
       } else if (event.type === "transfer:error") {
         run.state = "failed";
+        run.completedAt = event.timestamp || new Date().toISOString();
         addMockHistoryRecord({
           id: `hist.mock.${event.transferId.substring(0, 8)}`,
           sourceName: "failed_transfer_migration.raif",
           databaseName: "master",
           state: "Failed",
-          consumeDate: new Date().toISOString()
+          consumeDate: run.completedAt
         });
       }
     }

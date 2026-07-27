@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CheckCircle2, AlertCircle, Terminal, XCircle, ArrowLeft } from "lucide-react";
+import { CheckCircle2, AlertCircle, Terminal, XCircle, ArrowLeft, FolderTree, Clock, Calendar } from "lucide-react";
 
 export default function TransferDetailPage() {
   const params = useParams();
@@ -13,6 +13,10 @@ export default function TransferDetailPage() {
   const [events, setEvents] = useState<any[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [processedItems, setProcessedItems] = useState(0);
+  const [dataTrees, setDataTrees] = useState<any[]>([]);
+  const [database, setDatabase] = useState<string>("master");
+  const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [completedAt, setCompletedAt] = useState<string | null>(null);
 
   const [currentStep, setCurrentStep] = useState(1);
   const [streamingProgress, setStreamingProgress] = useState({ current: 0, total: 0 });
@@ -28,8 +32,13 @@ export default function TransferDetailPage() {
 
     // Helper to process individual event transitions
     const handleEvent = (event: any) => {
+      if (event.timestamp) {
+        setStartedAt((prev) => prev || event.timestamp);
+      }
       if (event.type === "transfer:created") {
         setCurrentStep(2);
+        if (event.dataTrees) setDataTrees(event.dataTrees);
+        if (event.database) setDatabase(event.database);
       } else if (event.type === "transfer:ready") {
         setCurrentStep(3);
         setTotalItems(event.totalItems);
@@ -42,6 +51,7 @@ export default function TransferDetailPage() {
         }));
       } else if (event.type === "consume:started") {
         setCurrentStep(4);
+        if (event.database) setDatabase(event.database);
       } else if (event.type === "consume:polling") {
         setImportingProgress({
           current: event.processedItems,
@@ -55,6 +65,7 @@ export default function TransferDetailPage() {
       } else if (event.type === "transfer:complete") {
         setCurrentStep(5);
         setState("completed");
+        setCompletedAt(event.timestamp || new Date().toISOString());
         setProcessedItems(event.summary.totalItemsTransferred);
         setImportingProgress({
           current: event.summary.totalItemsTransferred,
@@ -62,6 +73,7 @@ export default function TransferDetailPage() {
         });
       } else if (event.type === "transfer:error") {
         setState("failed");
+        setCompletedAt(event.timestamp || new Date().toISOString());
       }
     };
 
@@ -107,20 +119,27 @@ export default function TransferDetailPage() {
         fetch(`/api/transfer?id=${transferId}`)
           .then((res) => res.json())
           .then((data) => {
-            if (data && data.events) {
-              setEvents(data.events);
+            if (data) {
+              if (data.startedAt) setStartedAt(data.startedAt);
+              if (data.completedAt) setCompletedAt(data.completedAt);
+              if (data.dataTrees) setDataTrees(data.dataTrees);
+              if (data.database) setDatabase(data.database);
 
-              if (data.state === "completed") {
-                setState("completed");
-                setCurrentStep(5);
-                clearInterval(fallbackInterval!);
-              } else if (data.state === "failed") {
-                setState("failed");
-                clearInterval(fallbackInterval!);
+              if (data.events) {
+                setEvents(data.events);
+
+                if (data.state === "completed") {
+                  setState("completed");
+                  setCurrentStep(5);
+                  clearInterval(fallbackInterval!);
+                } else if (data.state === "failed") {
+                  setState("failed");
+                  clearInterval(fallbackInterval!);
+                }
+
+                // Replay/update progress parameters
+                data.events.forEach((ev: any) => handleEvent(ev));
               }
-
-              // Replay/update progress parameters
-              data.events.forEach((ev: any) => handleEvent(ev));
             }
           })
           .catch((err) => console.error("Status polling failed:", err));
@@ -144,6 +163,7 @@ export default function TransferDetailPage() {
       const res = await fetch(`/api/transfer?id=${transferId}`, { method: "DELETE" });
       if (res.ok) {
         setState("cancelled");
+        setCompletedAt(new Date().toISOString());
         setCurrentStep(0);
       }
     } catch (_) { }
@@ -179,6 +199,65 @@ export default function TransferDetailPage() {
             Abort Run
           </button>
         )}
+      </div>
+
+      {/* Start and Stop Execution Timestamps */}
+      <div className="glow-card p-4 rounded-xl bg-white/80 border border-slate-200/60 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
+        <div className="flex items-center gap-6 flex-wrap text-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-indigo-50 rounded-lg">
+              <Calendar className="w-4 h-4 text-indigo-600" />
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Start Date &amp; Time</span>
+              <span className="font-semibold text-slate-800">
+                {startedAt ? new Date(startedAt).toLocaleString() : "Initializing..."}
+              </span>
+            </div>
+          </div>
+
+          <div className="h-8 w-px bg-slate-200/60 hidden sm:block"></div>
+
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-emerald-50 rounded-lg">
+              <Clock className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Stop Date &amp; Time</span>
+              <span className="font-semibold text-slate-800">
+                {completedAt
+                  ? new Date(completedAt).toLocaleString()
+                  : state === "running"
+                    ? "In Progress..."
+                    : state === "cancelled"
+                      ? "Aborted"
+                      : "—"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-slate-400">Status:</span>
+          {state === "running" && (
+            <span className="flex items-center gap-1.5 text-xs text-amber-700 font-bold bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full animate-pulse">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
+              Active
+            </span>
+          )}
+          {state === "completed" && (
+            <span className="flex items-center gap-1 text-xs text-emerald-700 font-bold bg-emerald-55 border border-emerald-200 px-2.5 py-1 rounded-full">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+              Success
+            </span>
+          )}
+          {(state === "failed" || state === "cancelled") && (
+            <span className="flex items-center gap-1 text-xs text-rose-700 font-bold bg-rose-55 border border-rose-200 px-2.5 py-1 rounded-full">
+              <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
+              {state === "cancelled" ? "Aborted" : "Failed"}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Wizard timeline */}
@@ -217,6 +296,40 @@ export default function TransferDetailPage() {
           })}
         </div>
       </div>
+
+      {/* Target Migration Item Paths Scope */}
+      {dataTrees && dataTrees.length > 0 && (
+        <div className="glow-card p-5 rounded-xl bg-white/80 space-y-3 border border-slate-200/60 shadow-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <FolderTree className="w-4 h-4 text-indigo-600" />
+              Target Migration Paths ({dataTrees.length})
+            </div>
+            {database && (
+              <span className="text-xs bg-indigo-50 text-indigo-700 font-medium px-2.5 py-1 rounded-md border border-indigo-100">
+                Target DB: <strong className="font-semibold">{database}</strong>
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            {dataTrees.map((tree: any, idx: number) => (
+              <div key={idx} className="flex items-center gap-2 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-lg text-xs font-mono text-slate-800 shadow-2xs">
+                <span className="font-semibold text-indigo-600">{tree.itemPath}</span>
+                {tree.scope && (
+                  <span className="text-[10px] bg-indigo-100/80 text-indigo-700 px-1.5 py-0.5 rounded font-sans font-medium">
+                    {tree.scope}
+                  </span>
+                )}
+                {tree.mergeStrategy && (
+                  <span className="text-[10px] bg-slate-200/80 text-slate-600 px-1.5 py-0.5 rounded font-sans font-medium">
+                    {tree.mergeStrategy}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Pipeline metrics */}
       <div className="grid md:grid-cols-3 gap-6">

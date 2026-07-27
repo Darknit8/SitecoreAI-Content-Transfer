@@ -12,6 +12,7 @@
 
 # production/build
 /build
+*.tsbuildinfo
 
 # debug logs
 npm-debug.log*

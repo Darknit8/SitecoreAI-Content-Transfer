@@ -84,7 +84,10 @@ export class TransferOrchestrator {
 
       // 1. Create transfer
       await this.sourceClient.createTransfer(transferConfig);
-      this.emit(this.createEvent("transfer:created", transferId));
+      this.emit(this.createEvent("transfer:created", transferId, {
+        dataTrees: transferConfig.dataTrees,
+        database
+      }));
 
       // 2. Poll source until Complete
       let status = await this.sourceClient.getStatus(transferId);
@@ -201,7 +204,10 @@ export class TransferOrchestrator {
 
       // 1. Initialized
       await sleep(1000);
-      this.emit(this.createEvent("transfer:created", transferId));
+      this.emit(this.createEvent("transfer:created", transferId, {
+        dataTrees: config.dataTrees,
+        database
+      }));
 
       // 2. Packaging
       await sleep(1500);

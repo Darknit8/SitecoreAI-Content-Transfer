@@ -76,8 +76,8 @@ export class TransferOrchestrator {
       return this.runMockSimulation(transferId, transferConfig, database, signal);
     }
 
-    const pollIntervalMs = options.pollIntervalMs || 3000;
-    const maxPollAttempts = options.maxPollAttempts || 200;
+    const pollIntervalMs = options.pollIntervalMs || parseInt(process.env.SCT_POLL_INTERVAL_MS || "3000", 10);
+    const maxPollAttempts = options.maxPollAttempts || parseInt(process.env.SCT_MAX_POLL_ATTEMPTS || "1200", 10);
 
     try {
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -113,18 +113,21 @@ export class TransferOrchestrator {
       // 3. Stream chunks
       const raifFiles: string[] = [];
       let currentSetIdx = 0;
+      let cumulativeChunks = 0;
 
       for (const chunkSet of status.chunkSetsMetadata) {
         if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
-        const raifFile = await this.transferChunkSet(
+        const res = await this.transferChunkSet(
           transferId,
           chunkSet,
           currentSetIdx,
           status.chunkSetsMetadata.length,
-          signal
+          signal,
+          cumulativeChunks
         );
-        raifFiles.push(raifFile);
+        raifFiles.push(res.filename);
+        cumulativeChunks = res.totalChunksCompleted;
         currentSetIdx++;
       }
 
@@ -324,9 +327,11 @@ export class TransferOrchestrator {
     chunkSet: ChunkSetMetadata,
     index: number,
     totalSets: number,
-    signal?: AbortSignal
-  ): Promise<string> {
+    signal?: AbortSignal,
+    initialChunkOffset: number = 0
+  ): Promise<{ filename: string; totalChunksCompleted: number }> {
     const { chunkSetId, chunkCount } = chunkSet;
+    let completedChunks = initialChunkOffset;
 
     for (let chunkId = 0; chunkId < chunkCount; chunkId++) {
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -350,12 +355,14 @@ export class TransferOrchestrator {
         chunk.metadata.isMedia
       );
 
+      completedChunks++;
       this.emit(this.createEvent("chunk:transferred", transferId, {
         chunkSetId,
         chunkId,
         isMedia: chunk.metadata.isMedia,
         itemsProcessed: chunk.metadata.itemsProcessed,
-        itemsSkipped: chunk.metadata.itemsSkipped
+        itemsSkipped: chunk.metadata.itemsSkipped,
+        transferredChunks: completedChunks
       }));
     }
 
@@ -368,7 +375,7 @@ export class TransferOrchestrator {
       totalChunkSets: totalSets
     }));
 
-    return filename;
+    return { filename, totalChunksCompleted: completedChunks };
   }
 
   private async consumeRaifFile(
@@ -381,58 +388,112 @@ export class TransferOrchestrator {
   ): Promise<{ processed: number; failed: number }> {
     this.emit(this.createEvent("consume:started", transferId, { raifFileName: fileName, database }));
 
+    let locationUrl = "";
     try {
       // Try blobName first (for Azure Blob storage destination environments)
-      await this.destItemClient.startConsume(database, { blobName: fileName });
+      locationUrl = await this.destItemClient.startConsume(database, { blobName: fileName });
     } catch (err: any) {
       // If it fails with 400 Bad Request, fallback to fileName (for Filesystem destination environments)
       if (err.status === 400) {
-        await this.destItemClient.startConsume(database, { fileName: fileName });
+        locationUrl = await this.destItemClient.startConsume(database, { fileName: fileName });
       } else {
         throw err;
       }
     }
 
+    let consumedTransferId: string | undefined;
+    if (locationUrl) {
+      const parts = locationUrl.split("?")[0].split("/");
+      const lastPart = parts[parts.length - 1];
+      if (lastPart && !lastPart.endsWith(".raif") && lastPart !== "sources" && lastPart !== "transfers" && lastPart !== "history") {
+        consumedTransferId = lastPart;
+      }
+    }
+
+    const matchSource = (s1: string, s2: string): boolean => {
+      if (!s1 || !s2) return false;
+      const clean1 = s1.replace(/\\/g, "/").split("/").pop()!.toLowerCase().replace(/\.raif$/, "");
+      const clean2 = s2.replace(/\\/g, "/").split("/").pop()!.toLowerCase().replace(/\.raif$/, "");
+      return clean1 === clean2;
+    };
+
     let completed = false;
     let attempts = 0;
     let processed = 0;
     let failed = 0;
+    let lastProcessed = -1;
 
     while (!completed) {
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       attempts++;
-      if (attempts > maxPollAttempts) throw new Error(`Consume timeout for: ${fileName}`);
 
       await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
 
-      const page = await this.destItemClient.listTransfers(1, 50);
-      const transfer = page.transfers.find((t: any) => t.sourceName === fileName);
+      let transfer: any;
+
+      if (consumedTransferId) {
+        try {
+          transfer = await this.destItemClient.getTransfer(consumedTransferId);
+        } catch (_) {}
+      }
+
+      if (!transfer) {
+        const page = await this.destItemClient.listTransfers(1, 50);
+        transfer = page.transfers?.find((t: any) => matchSource(t.sourceName, fileName));
+      }
 
       if (!transfer) {
         const history = await this.destItemClient.getHistory(1, 10);
-        const record = history.records.find((r: any) => r.sourceName === fileName);
+        const record = history.records?.find((r: any) => matchSource(r.sourceName, fileName));
         if (record) {
           completed = true;
           if (record.state === "Failed") throw new Error(`Inward ingestion failed for source: ${fileName}`);
           break;
         }
+        if (attempts > maxPollAttempts) throw new Error(`Consume timeout for: ${fileName}`);
+
+        // Emit polling event even when transfer record is initializing so UI shows InProgress status instead of Unknown
+        this.emit(this.createEvent("consume:polling", transferId, {
+          state: ItemTransferState.InProgress,
+          processedItems: processed,
+          totalItems: 0
+        }));
         continue;
       }
 
+      if (transfer.id && !consumedTransferId) {
+        consumedTransferId = transfer.id;
+      }
+
+      let details: any = transfer;
+      if (transfer.id && transfer.totalItems === undefined) {
+        try {
+          details = await this.destItemClient.getTransfer(transfer.id);
+        } catch (_) {}
+      }
+
+      const currentProcessed = details.processedItems ?? transfer.processedItems ?? processed;
+      const totalItems = details.totalItems ?? transfer.totalItems ?? 0;
+      failed = details.failedItems ?? transfer.failedItems ?? failed;
+
+      // Reset stall attempt counter when item progress is being actively made
+      if (currentProcessed > lastProcessed) {
+        attempts = 0;
+        lastProcessed = currentProcessed;
+      }
+
+      processed = currentProcessed;
+
+      if (attempts > maxPollAttempts) throw new Error(`Consume timeout for: ${fileName}`);
+
       this.emit(this.createEvent("consume:polling", transferId, {
-        state: transfer.state,
+        state: transfer.state || ItemTransferState.InProgress,
         processedItems: processed,
-        totalItems: 0
+        totalItems: totalItems
       }));
 
       if (transfer.state === ItemTransferState.Completed || transfer.state === ItemTransferState.Failed) {
         completed = true;
-        try {
-          const details = await this.destItemClient.getTransfer(transfer.id);
-          processed = details.processedItems;
-          failed = details.failedItems;
-        } catch (_) {}
-
         if (transfer.state === ItemTransferState.Failed) {
           throw new Error(`Inward ingestion failed for package: ${fileName}`);
         }

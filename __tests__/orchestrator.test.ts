@@ -76,4 +76,29 @@ describe("TransferOrchestrator", () => {
 
     vi.useRealTimers();
   });
+
+  it("should emit progress items in consume:polling events during simulation", async () => {
+    const orchestrator = new TransferOrchestrator(mockSourceConfig, mockDestConfig);
+    const events: OrchestratorEvent[] = [];
+
+    orchestrator.on((event) => {
+      events.push(event);
+    });
+
+    vi.useFakeTimers();
+
+    const runPromise = orchestrator.run({
+      dataTrees: [{ itemPath: "/sitecore/content/Home" }],
+      database: "master",
+    });
+
+    await vi.runAllTimersAsync();
+    await runPromise;
+
+    const pollingEvents = events.filter((e) => e.type === "consume:polling") as any[];
+    expect(pollingEvents.length).toBeGreaterThan(0);
+    expect(pollingEvents.some((e) => e.processedItems > 0)).toBe(true);
+
+    vi.useRealTimers();
+  });
 });

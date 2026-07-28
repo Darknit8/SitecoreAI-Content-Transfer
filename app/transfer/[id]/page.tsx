@@ -170,7 +170,7 @@ export default function TransferDetailPage() {
     try {
       const res = await fetch(`/api/transfer?id=${transferId}`, { method: "DELETE" });
       if (res.ok) {
-        setState("cancelled");
+        setState(PipelineState.Cancelled);
         setCompletedAt(new Date().toISOString());
         setCurrentStep(0);
       }
@@ -451,12 +451,6 @@ export default function TransferDetailPage() {
           </div>
 
           {state === PipelineState.Completed && (
-                <div>Total items imported: <span className="text-slate-800 font-medium">{processedItems}</span></div>
-              )}
-            </div>
-          </div>
-
-          {state === "completed" && (
             <button
               onClick={() => router.push("/history")}
               className="mt-6 w-full text-center bg-slate-50 hover:bg-slate-100 text-slate-700 text-sm font-semibold py-2 rounded-lg transition-all border border-slate-200/60"

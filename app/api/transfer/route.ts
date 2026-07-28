@@ -203,7 +203,7 @@ export async function DELETE(req: NextRequest) {
 
   const run = transferStore.get(transferId);
   if (run) {
-    run.state = "failed";
+    run.state = PipelineState.Cancelled;
     run.completedAt = new Date().toISOString();
   }
 

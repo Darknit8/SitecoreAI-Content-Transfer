@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { TransferOrchestrator } from "../../../lib/orchestrator";
+import { TransferOrchestrator } from "@/lib/orchestrator";
 import { transferStore, activeOrchestrators } from "../../../lib/store";
+import { DEFAULT_DATABASE, PipelineState } from "@/lib/constants";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -97,12 +98,12 @@ export async function POST(req: NextRequest) {
         {
           transferId,
           dataTrees,
-          database: database || "master",
+          database: database || DEFAULT_DATABASE,
           sourceEnv,
           destEnv,
         },
         {
-          database: database || "master",
+          database: database || DEFAULT_DATABASE,
           signal: controller.signal,
         }
       )
@@ -114,7 +115,7 @@ export async function POST(req: NextRequest) {
         console.error("Orchestrator run error:", err);
       });
 
-    return NextResponse.json({ transferId, state: "running" });
+    return NextResponse.json({ transferId, state: PipelineState.Running });
   } catch (error) {
     return NextResponse.json(
       { error: (error as Error).message },
@@ -158,7 +159,7 @@ export async function GET(req: NextRequest) {
             lastCount = currentCount;
           }
 
-          if (run.state !== "running") {
+          if (run.state !== PipelineState.Running) {
             clearInterval(interval);
             controller.close();
           }

@@ -1,5 +1,5 @@
 import { ContentTransferClient, ItemTransferClient } from "./clients";
-import { SITECORE_HEARTBEAT_MESSAGE, PIPELINE_ERRORS } from "./constants";
+import { SITECORE_HEARTBEAT_MESSAGE, PIPELINE_ERRORS, createAbortError, DEFAULT_DATABASE } from "./constants";
 import {
   CreateTransferConfig,
   EnvironmentConfig,
@@ -69,7 +69,7 @@ export class TransferOrchestrator {
     } = {}
   ): Promise<string> {
     const startMs = Date.now();
-    const database = options.database || "master";
+    const database = options.database || DEFAULT_DATABASE;
     const signal = options.signal;
 
     const transferId = transferConfig.transferId || crypto.randomUUID();
@@ -82,7 +82,7 @@ export class TransferOrchestrator {
     const maxPollAttempts = options.maxPollAttempts || parseInt(process.env.SCT_MAX_POLL_ATTEMPTS || "1200", 10);
 
     try {
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (signal?.aborted) throw createAbortError();
 
       // 1. Create transfer
       await this.sourceClient.createTransfer(transferConfig);
@@ -98,7 +98,7 @@ export class TransferOrchestrator {
       let attempts = 0;
 
       while (status.state === TransferState.Running) {
-        if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+        if (signal?.aborted) throw createAbortError();
         attempts++;
         if (attempts > maxPollAttempts) throw new Error(PIPELINE_ERRORS.TIMEOUT_SOURCE_PACKAGE);
 
@@ -123,7 +123,7 @@ export class TransferOrchestrator {
       let cumulativeChunks = 0;
 
       for (const chunkSet of status.chunkSetsMetadata) {
-        if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+        if (signal?.aborted) throw createAbortError();
 
         const res = await this.transferChunkSet(
           transferId,
@@ -147,7 +147,7 @@ export class TransferOrchestrator {
       let totalFailed = 0;
 
       for (const file of raifFiles) {
-        if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+        if (signal?.aborted) throw createAbortError();
 
         const stats = await this.consumeRaifFile(
           file,
@@ -208,7 +208,7 @@ export class TransferOrchestrator {
     const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 
     try {
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (signal?.aborted) throw createAbortError();
 
       // 1. Initialized
       await sleep(1000);
@@ -236,7 +236,7 @@ export class TransferOrchestrator {
       const raifFiles: string[] = [];
       for (const set of mockMetadata) {
         for (let chunkId = 0; chunkId < set.chunkCount; chunkId++) {
-          if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+          if (signal?.aborted) throw createAbortError();
           
           this.emit(this.createEvent(OrchestratorEventType.ChunkFetching, transferId, {
             chunkSetId: set.chunkSetId,
@@ -271,13 +271,13 @@ export class TransferOrchestrator {
       }
 
       // 4. Source Cleanup
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (signal?.aborted) throw createAbortError();
       await sleep(800);
       this.emit(this.createEvent(OrchestratorEventType.CleanupDone, transferId));
 
       // 5. Destination Ingestion
       for (const file of raifFiles) {
-        if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+        if (signal?.aborted) throw createAbortError();
         
         this.emit(this.createEvent(OrchestratorEventType.ConsumeStarted, transferId, {
           raifFileName: file,
@@ -350,7 +350,7 @@ export class TransferOrchestrator {
     let completedChunks = initialChunkOffset;
 
     for (let chunkId = 0; chunkId < chunkCount; chunkId++) {
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (signal?.aborted) throw createAbortError();
 
       this.emit(this.createEvent(OrchestratorEventType.ChunkFetching, transferId, {
         chunkSetId,
@@ -361,7 +361,7 @@ export class TransferOrchestrator {
 
       const chunk = await this.sourceClient.getChunk(transferId, chunkSetId, chunkId);
       
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (signal?.aborted) throw createAbortError();
 
       await this.destContentClient.saveChunk(
         transferId,
@@ -441,7 +441,7 @@ export class TransferOrchestrator {
     let lastProcessed = -1;
 
     while (!completed) {
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (signal?.aborted) throw createAbortError();
       attempts++;
 
       await this.delayWithHeartbeat(
@@ -550,7 +550,7 @@ export class TransferOrchestrator {
     const uiIntervalMs = Math.min(heartbeatIntervalMs, totalDurationMs);
     const ticks = Math.max(1, Math.floor(totalDurationMs / uiIntervalMs));
     for (let i = 0; i < ticks; i++) {
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (signal?.aborted) throw createAbortError();
       onHeartbeat();
       await new Promise((resolve) => setTimeout(resolve, uiIntervalMs));
     }

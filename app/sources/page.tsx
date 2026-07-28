@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Database, FolderOpen, Play, CheckCircle2, AlertCircle, RefreshCw, Trash2, Shield } from "lucide-react";
 import { CustomSelect } from "../components/CustomSelect";
+import { HTTP_HEADERS, DEFAULT_DATABASE } from "@/lib/constants";
 
 // ── Auth Modal ─────────────────────────────────────────────────────────────
 function ProductionAuthModal({
@@ -107,7 +108,7 @@ export default function SourcesPage() {
     setLoading(true);
     fetch(`/api/destination?action=sources&env=${envName}`, {
       headers: {
-        "x-auth-password": password
+        [HTTP_HEADERS.X_AUTH_PASSWORD]: password
       }
     })
       .then((res) => {
@@ -163,7 +164,7 @@ export default function SourcesPage() {
 
     fetch(`/api/destination?action=sources&env=${target}`, {
       headers: {
-        "x-auth-password": password
+        [HTTP_HEADERS.X_AUTH_PASSWORD]: password
       }
     })
       .then(async (res) => {
@@ -204,12 +205,12 @@ export default function SourcesPage() {
       const res = await fetch(`/api/destination?action=consume&env=${destEnv}`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "x-auth-password": passwordToUse
+          [HTTP_HEADERS.CONTENT_TYPE]: HTTP_HEADERS.APPLICATION_JSON,
+          [HTTP_HEADERS.X_AUTH_PASSWORD]: passwordToUse
         },
         body: JSON.stringify({
           [isBlob ? "blobName" : "fileName"]: name,
-          database: "master",
+          database: DEFAULT_DATABASE,
         }),
       });
       const data = await res.json();
@@ -238,7 +239,7 @@ export default function SourcesPage() {
       const res = await fetch(`/api/destination?action=${isBlob ? "blob" : "file"}&name=${encodeURIComponent(name)}&env=${destEnv}`, {
         method: "DELETE",
         headers: {
-          "x-auth-password": passwordToUse
+          [HTTP_HEADERS.X_AUTH_PASSWORD]: passwordToUse
         }
       });
       const data = await res.json();
@@ -267,10 +268,10 @@ export default function SourcesPage() {
       const res = await fetch(`/api/destination?action=retry&env=${destEnv}`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "x-auth-password": passwordToUse
+          [HTTP_HEADERS.CONTENT_TYPE]: HTTP_HEADERS.APPLICATION_JSON,
+          [HTTP_HEADERS.X_AUTH_PASSWORD]: passwordToUse
         },
-        body: JSON.stringify({ database: "master" }),
+        body: JSON.stringify({ database: DEFAULT_DATABASE }),
       });
       const data = await res.json();
       if (res.ok) {

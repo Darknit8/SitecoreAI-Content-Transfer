@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { History, Calendar, CheckCircle2, XCircle, ChevronLeft, ChevronRight, RefreshCw, AlertTriangle, Shield, AlertCircle } from "lucide-react";
 import { CustomSelect } from "../components/CustomSelect";
 import { TransferState } from "@/lib/types";
+import { HTTP_HEADERS } from "@/lib/constants";
 
 // ── Auth Modal ─────────────────────────────────────────────────────────────
 function ProductionAuthModal({
@@ -97,7 +98,7 @@ export default function HistoryPage() {
     setErrorMessage(null);
     fetch(`/api/destination?action=history&page=${pageNumber}&size=15&env=${envName}`, {
       headers: {
-        "x-auth-password": password
+        [HTTP_HEADERS.X_AUTH_PASSWORD]: password
       }
     })
       .then((res) => {
@@ -154,7 +155,7 @@ export default function HistoryPage() {
 
     fetch(`/api/destination?action=history&page=1&size=15&env=${target}`, {
       headers: {
-        "x-auth-password": password
+        [HTTP_HEADERS.X_AUTH_PASSWORD]: password
       }
     })
       .then(async (res) => {

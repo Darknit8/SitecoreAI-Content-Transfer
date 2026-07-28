@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRightLeft, AlertCircle, Settings } from "lucide-react";
 import { CustomSelect } from "../../components/CustomSelect";
+import { DEFAULT_DATABASE, DATABASES } from "@/lib/constants";
 
 export default function NewTransferPage() {
   const router = useRouter();
@@ -16,7 +17,7 @@ export default function NewTransferPage() {
   const [itemPathInput, setItemPathInput] = useState("");
   const [scope, setScope] = useState("SingleItem");
   const [mergeStrategy, setMergeStrategy] = useState("OverrideExistingItem");
-  const [database, setDatabase] = useState("master");
+  const [database, setDatabase] = useState(DEFAULT_DATABASE);
 
   const [sourceEnv, setSourceEnv] = useState("Dev");
   const [destEnv, setDestEnv] = useState("QA");
@@ -308,8 +309,8 @@ export default function NewTransferPage() {
               value={database}
               onChange={setDatabase}
               options={[
-                { value: "master", label: "master", sublabel: "Authoring database" },
-                { value: "web", label: "web", sublabel: "Published delivery database" },
+                { value: DATABASES.MASTER, label: DATABASES.MASTER, sublabel: "Authoring database" },
+                { value: DATABASES.WEB, label: DATABASES.WEB, sublabel: "Published delivery database" },
               ]}
             />
           </div>

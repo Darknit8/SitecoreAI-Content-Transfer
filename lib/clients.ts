@@ -11,6 +11,7 @@ import {
   ItemTransferState,
   TransferDetails
 } from "./types";
+import { DEFAULT_DATABASE } from "./constants";
 import { mockHistory, deleteMockHistoryRecord } from "./store";
 
 function cloneBody(body: any): any {
@@ -81,7 +82,7 @@ export class ContentTransferClient {
           Scope: tree.scope || Scope.SingleItem,
           MergeStrategy: tree.mergeStrategy || MergeStrategy.OverrideExistingItem
         })),
-        Database: transferConfig.database || "master"
+        Database: transferConfig.database || DEFAULT_DATABASE
       },
       TransferId: transferConfig.transferId || crypto.randomUUID()
     };
@@ -339,7 +340,7 @@ export class ItemTransferClient {
       transfers: (raw.Transfers || []).map((t: any) => ({
         id: t.Id || t.id,
         sourceName: t.SourceName || t.Name || t.BlobName || t.FileName || t.Source || "",
-        databaseName: t.DatabaseName || t.Database || "master",
+        databaseName: t.DatabaseName || t.Database || DEFAULT_DATABASE,
         state: normalizeItemTransferState(t.State || t.TransferState || t.Status || t.TransferStatus || t.ItemTransferState),
         consumeDate: t.ConsumeDate || t.ConsumedDate || t.Created || t.Date,
         processedItems: extractNumber(t, countKeys) ?? extractNumber(t.Progress, countKeys) ?? extractNumber(t.Status, countKeys) ?? 0,
@@ -382,7 +383,7 @@ export class ItemTransferClient {
     return {
       id: raw.Id || raw.id || transferId,
       sourceName: raw.SourceName || raw.Name || raw.BlobName || raw.FileName || raw.Source || "",
-      databaseName: raw.DatabaseName || raw.Database || "master",
+      databaseName: raw.DatabaseName || raw.Database || DEFAULT_DATABASE,
       state: normalizeItemTransferState(raw.State || raw.TransferState || raw.Status || raw.TransferStatus || raw.ItemTransferState),
       consumeDate: raw.ConsumeDate || raw.ConsumedDate || raw.Created || raw.Date || new Date().toISOString(),
       totalItems: extractNumber(raw, totalKeys) ?? extractNumber(raw.Progress, totalKeys) ?? extractNumber(raw.Status, totalKeys) ?? 0,
@@ -573,7 +574,7 @@ export class ItemTransferClient {
         return {
           id: rec.Name || rec.Id || "unknown",
           sourceName: rec.SourceName || "",
-          databaseName: rec.DatabaseName || "master",
+          databaseName: rec.DatabaseName || DEFAULT_DATABASE,
           state: state || "Completed",
           consumeDate: rec.ConsumeDate || rec.ConsumedDate || new Date().toISOString(),
           processedItems: extractNumber(rec, countKeys) ?? extractNumber(rec.Progress, countKeys) ?? 0,

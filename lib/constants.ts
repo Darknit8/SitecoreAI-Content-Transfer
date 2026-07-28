@@ -9,6 +9,34 @@ export enum PipelineState {
   Cancelled = "cancelled",
 }
 
+export const DEFAULT_DATABASE = "master";
+
+export const DATABASES = {
+  MASTER: "master",
+  WEB: "web",
+} as const;
+
+export const HTTP_HEADERS = {
+  X_AUTH_PASSWORD: "x-auth-password",
+  CONTENT_TYPE: "Content-Type",
+  APPLICATION_JSON: "application/json",
+} as const;
+
+export const ABORT_ERRORS = {
+  NAME: "AbortError",
+  MESSAGE: "Aborted",
+} as const;
+
+export function createAbortError(): DOMException {
+  return new DOMException(ABORT_ERRORS.MESSAGE, ABORT_ERRORS.NAME);
+}
+
+export const PIPELINE_DEFAULTS = {
+  POLL_INTERVAL_MS: 60000,
+  MAX_POLL_ATTEMPTS: 1200,
+  HEARTBEAT_INTERVAL_MS: 10000,
+} as const;
+
 export const SITECORE_HEARTBEAT_MESSAGE =
   "For Large dataset - you don't have to wait here. Sitecore creates items well before it marks the process complete. So, you might want to verify it after sometime in Sitecore AI. We will update the status to complete when Sitecore AI marks it complete";
 

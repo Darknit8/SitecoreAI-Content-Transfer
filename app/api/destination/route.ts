@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ItemTransferClient } from "../../../lib/clients";
+import { HTTP_HEADERS, DEFAULT_DATABASE } from "@/lib/constants";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest) {
     const size = parseInt(searchParams.get("size") || "50", 10);
     const env = searchParams.get("env");
 
-    const reqPassword = req.headers.get("x-auth-password") || searchParams.get("authPassword") || searchParams.get("adminPassword");
+    const reqPassword = req.headers.get(HTTP_HEADERS.X_AUTH_PASSWORD) || searchParams.get("authPassword") || searchParams.get("adminPassword");
     const adminPassword = process.env.SCT_ADMIN_PASSWORD || "Admin123!";
 
     if (env && env.toUpperCase() === "PRODUCTION") {
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
     } catch (e) { }
 
     const finalEnv = env || body.env;
-    const reqPassword = req.headers.get("x-auth-password") || searchParams.get("authPassword") || searchParams.get("adminPassword") || body.adminPassword || body.authPassword;
+    const reqPassword = req.headers.get(HTTP_HEADERS.X_AUTH_PASSWORD) || searchParams.get("authPassword") || searchParams.get("adminPassword") || body.adminPassword || body.authPassword;
 
     if (finalEnv && finalEnv.toUpperCase() === "PRODUCTION") {
       const adminPassword = process.env.SCT_ADMIN_PASSWORD || "Admin123!";
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
 
     if (action === "consume") {
       const { fileName, blobName, database } = body;
-      const db = database || "master";
+      const db = database || DEFAULT_DATABASE;
 
       const location = await client.startConsume(db, { fileName, blobName });
       return NextResponse.json({ success: true, location });
@@ -137,7 +138,7 @@ export async function POST(req: NextRequest) {
 
     if (action === "retry") {
       const { database } = body;
-      const db = database || "master";
+      const db = database || DEFAULT_DATABASE;
 
       const result = await client.retryFailed(db);
       return NextResponse.json(result);
@@ -160,7 +161,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Source name is required" }, { status: 400 });
     }
 
-    const reqPassword = req.headers.get("x-auth-password") || searchParams.get("authPassword") || searchParams.get("adminPassword");
+    const reqPassword = req.headers.get(HTTP_HEADERS.X_AUTH_PASSWORD) || searchParams.get("authPassword") || searchParams.get("adminPassword");
 
     if (env && env.toUpperCase() === "PRODUCTION") {
       const adminPassword = process.env.SCT_ADMIN_PASSWORD || "Admin123!";

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { TransferOrchestrator } from "../lib/orchestrator";
-import { OrchestratorEvent } from "../lib/types";
+import { OrchestratorEvent, OrchestratorEventType } from "../lib/types";
 
 describe("TransferOrchestrator", () => {
   const mockSourceConfig = {
@@ -35,8 +35,8 @@ describe("TransferOrchestrator", () => {
     expect(transferId).toBeDefined();
 
     expect(events.length).toBeGreaterThan(0);
-    expect(events[0].type).toBe("transfer:created");
-    expect(events[events.length - 1].type).toBe("transfer:complete");
+    expect(events[0].type).toBe(OrchestratorEventType.TransferCreated);
+    expect(events[events.length - 1].type).toBe(OrchestratorEventType.TransferComplete);
 
     vi.useRealTimers();
   });
@@ -71,7 +71,7 @@ describe("TransferOrchestrator", () => {
 
     await handledPromise;
 
-    const errorEvent = events.find((e) => e.type === "transfer:error");
+    const errorEvent = events.find((e) => e.type === OrchestratorEventType.TransferError);
     expect(errorEvent).toBeDefined();
 
     vi.useRealTimers();
@@ -95,7 +95,7 @@ describe("TransferOrchestrator", () => {
     await vi.runAllTimersAsync();
     await runPromise;
 
-    const pollingEvents = events.filter((e) => e.type === "consume:polling") as any[];
+    const pollingEvents = events.filter((e) => e.type === OrchestratorEventType.ConsumePolling) as any[];
     expect(pollingEvents.length).toBeGreaterThan(0);
     expect(pollingEvents.some((e) => e.processedItems > 0)).toBe(true);
 

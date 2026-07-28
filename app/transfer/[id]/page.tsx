@@ -3,13 +3,15 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { CheckCircle2, AlertCircle, Terminal, XCircle, ArrowLeft, FolderTree, Clock, Calendar, ArrowRight } from "lucide-react";
+import { SITECORE_HEARTBEAT_MESSAGE, PIPELINE_MESSAGES, PipelineState } from "@/lib/constants";
+import { OrchestratorEventType } from "@/lib/types";
 
 export default function TransferDetailPage() {
   const params = useParams();
   const router = useRouter();
   const transferId = params.id as string;
 
-  const [state, setState] = useState<"running" | "completed" | "failed" | "cancelled">("running");
+  const [state, setState] = useState<PipelineState>(PipelineState.Running);
   const [events, setEvents] = useState<any[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [processedItems, setProcessedItems] = useState(0);
@@ -37,46 +39,46 @@ export default function TransferDetailPage() {
       if (event.timestamp) {
         setStartedAt((prev) => prev || event.timestamp);
       }
-      if (event.type === "transfer:created") {
+      if (event.type === OrchestratorEventType.TransferCreated) {
         setCurrentStep(2);
         if (event.dataTrees) setDataTrees(event.dataTrees);
         if (event.database) setDatabase(event.database);
         if (event.sourceEnv) setSourceEnv(event.sourceEnv);
         if (event.destEnv) setDestEnv(event.destEnv);
-      } else if (event.type === "transfer:ready") {
+      } else if (event.type === OrchestratorEventType.TransferReady) {
         setCurrentStep(3);
         setTotalItems(event.totalItems);
         const totalChunks = event.chunkSets.reduce((sum: number, cs: any) => sum + cs.chunkCount, 0);
         setStreamingProgress((prev) => ({ ...prev, total: totalChunks }));
-      } else if (event.type === "chunk:transferred") {
+      } else if (event.type === OrchestratorEventType.ChunkTransferred) {
         setStreamingProgress((prev) => ({
           ...prev,
           current: event.transferredChunks !== undefined ? event.transferredChunks : Math.min(prev.current + 1, prev.total)
         }));
-      } else if (event.type === "consume:started") {
+      } else if (event.type === OrchestratorEventType.ConsumeStarted) {
         setCurrentStep(4);
         if (event.database) setDatabase(event.database);
-      } else if (event.type === "consume:polling") {
+      } else if (event.type === OrchestratorEventType.ConsumePolling) {
         setImportingProgress({
           current: event.processedItems,
           total: event.totalItems || totalItems,
         });
-      } else if (event.type === "consume:completed") {
+      } else if (event.type === OrchestratorEventType.ConsumeCompleted) {
         setImportingProgress({
           current: event.processedItems,
           total: event.processedItems || totalItems,
         });
-      } else if (event.type === "transfer:complete") {
+      } else if (event.type === OrchestratorEventType.TransferComplete) {
         setCurrentStep(5);
-        setState("completed");
+        setState(PipelineState.Completed);
         setCompletedAt(event.timestamp || new Date().toISOString());
         setProcessedItems(event.summary.totalItemsTransferred);
         setImportingProgress({
           current: event.summary.totalItemsTransferred,
           total: event.summary.totalItemsTransferred,
         });
-      } else if (event.type === "transfer:error") {
-        setState("failed");
+      } else if (event.type === OrchestratorEventType.TransferError) {
+        setState(PipelineState.Failed);
         setCompletedAt(event.timestamp || new Date().toISOString());
       }
     };
@@ -100,7 +102,7 @@ export default function TransferDetailPage() {
 
           handleEvent(event);
 
-          if (event.type === "transfer:complete" || event.type === "transfer:error") {
+          if (event.type === OrchestratorEventType.TransferComplete || event.type === OrchestratorEventType.TransferError) {
             if (eventSource) eventSource.close();
             if (fallbackInterval) clearInterval(fallbackInterval);
           }
@@ -134,12 +136,12 @@ export default function TransferDetailPage() {
               if (data.events) {
                 setEvents(data.events);
 
-                if (data.state === "completed") {
-                  setState("completed");
+                if (data.state === PipelineState.Completed) {
+                  setState(PipelineState.Completed);
                   setCurrentStep(5);
                   clearInterval(fallbackInterval!);
-                } else if (data.state === "failed") {
-                  setState("failed");
+                } else if (data.state === PipelineState.Failed) {
+                  setState(PipelineState.Failed);
                   clearInterval(fallbackInterval!);
                 }
 
@@ -202,7 +204,7 @@ export default function TransferDetailPage() {
           </div>
         </div>
 
-        {state === "running" && (
+        {state === PipelineState.Running && (
           <button
             onClick={handleCancel}
             className="flex items-center gap-1.5 border border-rose-200 bg-rose-50 text-rose-600 text-xs px-3 py-1.5 rounded-lg hover:bg-rose-100 transition-colors font-semibold"
@@ -255,9 +257,9 @@ export default function TransferDetailPage() {
               <span className="font-semibold text-slate-800">
                 {completedAt
                   ? new Date(completedAt).toLocaleString()
-                  : state === "running"
+                  : state === PipelineState.Running
                     ? "In Progress..."
-                    : state === "cancelled"
+                    : state === PipelineState.Cancelled
                       ? "Aborted"
                       : "—"}
               </span>
@@ -267,22 +269,22 @@ export default function TransferDetailPage() {
 
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-slate-400">Status:</span>
-          {state === "running" && (
+          {state === PipelineState.Running && (
             <span className="flex items-center gap-1.5 text-xs text-amber-700 font-bold bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full animate-pulse">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
               Active
             </span>
           )}
-          {state === "completed" && (
+          {state === PipelineState.Completed && (
             <span className="flex items-center gap-1 text-xs text-emerald-700 font-bold bg-emerald-55 border border-emerald-200 px-2.5 py-1 rounded-full">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
               Success
             </span>
           )}
-          {(state === "failed" || state === "cancelled") && (
+          {(state === PipelineState.Failed || state === PipelineState.Cancelled) && (
             <span className="flex items-center gap-1 text-xs text-rose-700 font-bold bg-rose-55 border border-rose-200 px-2.5 py-1 rounded-full">
               <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
-              {state === "cancelled" ? "Aborted" : "Failed"}
+              {state === PipelineState.Cancelled ? "Aborted" : "Failed"}
             </span>
           )}
         </div>
@@ -298,8 +300,8 @@ export default function TransferDetailPage() {
           <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-slate-200/50 -translate-y-1/2 z-0 hidden lg:block"></div>
 
           {steps.map((s) => {
-            const isCompleted = currentStep > s.num || state === "completed";
-            const isActive = currentStep === s.num && state === "running";
+            const isCompleted = currentStep > s.num || state === PipelineState.Completed;
+            const isActive = currentStep === s.num && state === PipelineState.Running;
 
             return (
               <div key={s.num} className="flex flex-row lg:flex-col items-center z-10 gap-4 lg:gap-2">
@@ -385,24 +387,28 @@ export default function TransferDetailPage() {
             <div className="flex justify-between text-sm">
               <span className="text-slate-500 font-medium">Destination DB Import</span>
               <span className="font-bold text-slate-700">
-                {state === "completed"
+                {state === PipelineState.Completed
                   ? `${processedItems || importingProgress.current || totalItems} Items Imported`
-                  : state === "failed" || state === "cancelled"
+                  : state === PipelineState.Failed || state === PipelineState.Cancelled
                     ? "Import Stopped"
                     : "Import In Progress..."}
               </span>
             </div>
             <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
               <div
-                className={`h-full transition-all duration-500 ${
-                  state === "completed"
-                    ? "bg-emerald-500 w-full"
-                    : state === "failed" || state === "cancelled"
-                      ? "bg-rose-500 w-full"
-                      : "bg-emerald-500 w-full animate-pulse opacity-75"
-                }`}
+                className={`h-full transition-all duration-500 ${state === PipelineState.Completed
+                  ? "bg-emerald-500 w-full"
+                  : state === PipelineState.Failed || state === PipelineState.Cancelled
+                    ? "bg-rose-500 w-full"
+                    : "bg-emerald-500 w-full animate-pulse opacity-75"
+                  }`}
               ></div>
             </div>
+            {state === PipelineState.Running && currentStep === 4 && (
+              <p className="text-xs text-amber-700 bg-amber-50/80 border border-amber-200/80 p-2.5 rounded-lg font-medium mt-2">
+                💡 <strong>Note:</strong> {SITECORE_HEARTBEAT_MESSAGE}
+              </p>
+            )}
           </div>
         </div>
 
@@ -411,25 +417,25 @@ export default function TransferDetailPage() {
           <div className="space-y-4">
             <span className="text-slate-400 text-xs font-semibold uppercase">Pipeline Status</span>
 
-            {state === "running" && (
+            {state === PipelineState.Running && (
               <div className="flex items-center gap-3 text-amber-600 font-bold text-lg">
                 <div className="w-3.5 h-3.5 rounded-full bg-amber-500 animate-ping"></div>
                 Syncing Environment Data
               </div>
             )}
-            {state === "completed" && (
+            {state === PipelineState.Completed && (
               <div className="flex items-center gap-2 text-emerald-600 font-bold text-lg">
                 <CheckCircle2 className="w-6 h-6 text-emerald-600" />
                 Completed
               </div>
             )}
-            {state === "failed" && (
+            {state === PipelineState.Failed && (
               <div className="flex items-center gap-2 text-rose-600 font-bold text-lg">
                 <AlertCircle className="w-6 h-6 text-rose-600" />
                 Execution Failed
               </div>
             )}
-            {state === "cancelled" && (
+            {state === PipelineState.Cancelled && (
               <div className="flex items-center gap-2 text-slate-500 font-bold text-lg">
                 <XCircle className="w-6 h-6 text-slate-400" />
                 Pipeline Aborted
@@ -438,7 +444,13 @@ export default function TransferDetailPage() {
 
             <div className="text-xs space-y-1 text-slate-500">
               <div>Total items packaged: <span className="text-slate-800 font-medium">{totalItems || "Calculating..."}</span></div>
-              {state === "completed" && (
+              {state === PipelineState.Completed && (
+                <div>Total items imported: <span className="text-slate-800 font-medium">{processedItems}</span></div>
+              )}
+            </div>
+          </div>
+
+          {state === PipelineState.Completed && (
                 <div>Total items imported: <span className="text-slate-800 font-medium">{processedItems}</span></div>
               )}
             </div>
@@ -466,45 +478,47 @@ export default function TransferDetailPage() {
 
         <div className="bg-slate-900 p-4 h-64 overflow-y-auto font-mono text-xs text-slate-300 space-y-2">
           {events.length === 0 && (
-            <div className="text-slate-500 italic">Waiting for event stream connectivity...</div>
+            <div className="text-slate-500 italic">{PIPELINE_MESSAGES.WAITING_STREAM}</div>
           )}
           {events.filter((e) => !e.isHeartbeat).map((e, idx) => (
             <div key={idx} className="flex gap-4">
               <span className="text-slate-500">{new Date(e.timestamp).toLocaleTimeString()}</span>
-              {e.type === "transfer:created" && (
-                <span className="text-cyan-400">Initialized content transfer operation.</span>
+              {e.type === OrchestratorEventType.TransferCreated && (
+                <span className="text-cyan-400">{PIPELINE_MESSAGES.TRANSFER_CREATED}</span>
               )}
-              {e.type === "transfer:polling" && (
-                <span className="text-slate-400">Source server packaging content assets... State: {e.state}</span>
+              {e.type === OrchestratorEventType.TransferPolling && (
+                <span className="text-slate-400">{PIPELINE_MESSAGES.TRANSFER_POLLING} State: {e.state}</span>
               )}
-              {e.type === "transfer:ready" && (
-                <span className="text-emerald-400 font-semibold">Source packaging complete. Discovered {e.chunkSets.length} chunkset(s).</span>
+              {e.type === OrchestratorEventType.TransferReady && (
+                <span className="text-emerald-400 font-semibold">{PIPELINE_MESSAGES.TRANSFER_READY} Discovered {e.chunkSets.length} chunkset(s).</span>
               )}
-              {e.type === "chunk:fetching" && (
+              {e.type === OrchestratorEventType.ChunkFetching && (
                 <span className="text-slate-400">Streaming chunk {e.chunkId} of chunkset {e.chunkSetId}...</span>
               )}
-              {e.type === "chunk:transferred" && (
+              {e.type === OrchestratorEventType.ChunkTransferred && (
                 <span className="text-slate-400">Uploaded chunk {e.chunkId}</span>
               )}
-              {e.type === "chunkset:completed" && (
+              {e.type === OrchestratorEventType.ChunkSetCompleted && (
                 <span className="text-emerald-400">Chunkset complete. Created destination .raif: {e.raifFileName}</span>
               )}
-              {e.type === "cleanup:done" && (
-                <span className="text-slate-550">Source side workspace cleanup completed.</span>
+              {e.type === OrchestratorEventType.CleanupDone && (
+                <span className="text-slate-550">{PIPELINE_MESSAGES.CLEANUP_DONE}</span>
               )}
-              {e.type === "consume:started" && (
-                <span className="text-amber-400 font-semibold">Began import process on destination server for file: {e.raifFileName} into database '{e.database}'</span>
+              {e.type === OrchestratorEventType.ConsumeStarted && (
+                <span className="text-amber-400 font-semibold">{PIPELINE_MESSAGES.CONSUME_STARTED} {e.raifFileName} into database '{e.database}'</span>
               )}
-              {e.type === "consume:polling" && (
-                <span className="text-cyan-300 font-semibold">⚡ [Sitecore API Sync 60s] Synced status with destination Sitecore API. State: {e.state}</span>
+              {e.type === OrchestratorEventType.ConsumePolling && (
+                <span className="text-cyan-300 font-semibold">
+                  ⚡ [Sitecore API Sync 60s] {PIPELINE_MESSAGES.CONSUME_POLLING} State: {e.state}. {e.message || SITECORE_HEARTBEAT_MESSAGE}
+                </span>
               )}
-              {e.type === "consume:completed" && (
-                <span className="text-emerald-400 font-semibold">Import complete! Items Processed: {e.processedItems}, Failures: {e.failedItems}</span>
+              {e.type === OrchestratorEventType.ConsumeCompleted && (
+                <span className="text-emerald-400 font-semibold">{PIPELINE_MESSAGES.CONSUME_COMPLETED} Items Processed: {e.processedItems || totalItems || processedItems || 0}, Failures: {e.failedItems || 0}</span>
               )}
-              {e.type === "transfer:complete" && (
-                <span className="text-emerald-400 font-bold">Migration pipeline finished! Successfully imported {e.summary.totalItemsTransferred} items.</span>
+              {e.type === OrchestratorEventType.TransferComplete && (
+                <span className="text-emerald-400 font-bold">{PIPELINE_MESSAGES.TRANSFER_COMPLETE} Successfully imported {e.summary?.totalItemsTransferred || processedItems || totalItems || 0} items.</span>
               )}
-              {e.type === "transfer:error" && (
+              {e.type === OrchestratorEventType.TransferError && (
                 <span className="text-rose-400 font-bold">Error in phase '{e.phase}': {e.error.message}</span>
               )}
             </div>

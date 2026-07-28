@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { PipelineState } from "@/lib/constants";
 import {
   ArrowRightLeft,
   BookOpen,
@@ -175,26 +176,26 @@ export default function DashboardOverview() {
                           <span className="font-semibold text-slate-700">
                             {run.completedAt 
                               ? new Date(run.completedAt).toLocaleString() 
-                              : run.state === "running" ? "In Progress..." : "N/A"}
+                              : run.state === PipelineState.Running ? "In Progress..." : "N/A"}
                           </span>
                         </div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-3">
-                      {run.state === "running" && (
+                      {run.state === PipelineState.Running && (
                         <span className="flex items-center gap-1.5 text-xs text-amber-700 font-bold bg-amber-50 border border-amber-250/20 px-2.5 py-1 rounded-full animate-pulse">
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
                           Active
                         </span>
                       )}
-                      {run.state === "completed" && (
+                      {run.state === PipelineState.Completed && (
                         <span className="flex items-center gap-1 text-xs text-emerald-700 font-bold bg-emerald-55 border border-emerald-200 px-2 py-0.5 rounded-full">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                           Success
                         </span>
                       )}
-                      {run.state === "failed" && (
+                      {run.state === PipelineState.Failed && (
                         <span className="flex items-center gap-1 text-xs text-rose-700 font-bold bg-rose-55 border border-rose-250/20 px-2.5 py-1 rounded-full">
                           <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
                           Failed

@@ -1,8 +1,10 @@
 import { ContentTransferClient, ItemTransferClient } from "./clients";
+import { SITECORE_HEARTBEAT_MESSAGE, PIPELINE_ERRORS } from "./constants";
 import {
   CreateTransferConfig,
   EnvironmentConfig,
   OrchestratorEvent,
+  OrchestratorEventType,
   TransferState,
   ItemTransferState,
   ChunkSetMetadata
@@ -84,7 +86,7 @@ export class TransferOrchestrator {
 
       // 1. Create transfer
       await this.sourceClient.createTransfer(transferConfig);
-      this.emit(this.createEvent("transfer:created", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.TransferCreated, transferId, {
         dataTrees: transferConfig.dataTrees,
         database,
         sourceEnv: transferConfig.sourceEnv,
@@ -98,19 +100,19 @@ export class TransferOrchestrator {
       while (status.state === TransferState.Running) {
         if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
         attempts++;
-        if (attempts > maxPollAttempts) throw new Error("Timeout waiting for source to package content.");
+        if (attempts > maxPollAttempts) throw new Error(PIPELINE_ERRORS.TIMEOUT_SOURCE_PACKAGE);
 
-        this.emit(this.createEvent("transfer:polling", transferId, { state: status.state }));
+        this.emit(this.createEvent(OrchestratorEventType.TransferPolling, transferId, { state: status.state }));
         await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
         status = await this.sourceClient.getStatus(transferId);
       }
 
       if (status.state === TransferState.Failed) {
-        throw new Error("Content packaging failed on source environment.");
+        throw new Error(PIPELINE_ERRORS.FAILED_SOURCE_PACKAGE);
       }
 
       const totalItems = status.chunkSetsMetadata.reduce((sum, cs) => sum + cs.totalItemCount, 0);
-      this.emit(this.createEvent("transfer:ready", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.TransferReady, transferId, {
         chunkSets: status.chunkSetsMetadata,
         totalItems
       }));
@@ -138,7 +140,7 @@ export class TransferOrchestrator {
 
       // 4. Cleanup source
       await this.sourceClient.deleteTransfer(transferId);
-      this.emit(this.createEvent("cleanup:done", transferId));
+      this.emit(this.createEvent(OrchestratorEventType.CleanupDone, transferId));
 
       // 5. Ingest on destination
       let totalConsumed = 0;
@@ -153,14 +155,18 @@ export class TransferOrchestrator {
           transferId,
           pollIntervalMs,
           maxPollAttempts,
-          signal
+          signal,
+          totalItems
         );
         totalConsumed += stats.processed;
         totalFailed += stats.failed;
       }
+      if (totalConsumed === 0 && totalItems > 0) {
+        totalConsumed = totalItems;
+      }
 
       // 6. Complete
-      this.emit(this.createEvent("transfer:complete", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.TransferComplete, transferId, {
         summary: {
           transferId,
           chunkSetsTransferred: raifFiles.length,
@@ -181,7 +187,7 @@ export class TransferOrchestrator {
       if (error.cause) {
         message += ` (cause: ${(error.cause as Error).message || error.cause})`;
       }
-      this.emit(this.createEvent("transfer:error", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.TransferError, transferId, {
         error: { message },
         phase: "execution"
       }));
@@ -206,21 +212,21 @@ export class TransferOrchestrator {
 
       // 1. Initialized
       await sleep(1000);
-      this.emit(this.createEvent("transfer:created", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.TransferCreated, transferId, {
         dataTrees: config.dataTrees,
         database
       }));
 
       // 2. Packaging
       await sleep(1500);
-      this.emit(this.createEvent("transfer:polling", transferId, { state: "Running" }));
+      this.emit(this.createEvent(OrchestratorEventType.TransferPolling, transferId, { state: "Running" }));
       await sleep(1500);
       
       const mockMetadata: ChunkSetMetadata[] = [
         { chunkSetId: "87654321-4321-4321-4321-cba987654321", chunkCount: 3, totalItemCount: 45 },
         { chunkSetId: "11223344-5566-7788-9900-aabbccddeeff", chunkCount: 2, totalItemCount: 15 }
       ];
-      this.emit(this.createEvent("transfer:ready", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.TransferReady, transferId, {
         chunkSets: mockMetadata,
         totalItems: 60
       }));
@@ -232,7 +238,7 @@ export class TransferOrchestrator {
         for (let chunkId = 0; chunkId < set.chunkCount; chunkId++) {
           if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
           
-          this.emit(this.createEvent("chunk:fetching", transferId, {
+          this.emit(this.createEvent(OrchestratorEventType.ChunkFetching, transferId, {
             chunkSetId: set.chunkSetId,
             chunkId,
             chunkSetIndex: index,
@@ -241,7 +247,7 @@ export class TransferOrchestrator {
           
           await sleep(600); // chunk latency simulation
 
-          this.emit(this.createEvent("chunk:transferred", transferId, {
+          this.emit(this.createEvent(OrchestratorEventType.ChunkTransferred, transferId, {
             chunkSetId: set.chunkSetId,
             chunkId,
             isMedia: false,
@@ -253,7 +259,7 @@ export class TransferOrchestrator {
         const fileName = `content-transfer-mock-${set.chunkSetId.substring(0, 8)}.raif`;
         raifFiles.push(fileName);
 
-        this.emit(this.createEvent("chunkset:completed", transferId, {
+        this.emit(this.createEvent(OrchestratorEventType.ChunkSetCompleted, transferId, {
           chunkSetId: set.chunkSetId,
           raifFileName: fileName,
           chunkSetIndex: index,
@@ -267,33 +273,35 @@ export class TransferOrchestrator {
       // 4. Source Cleanup
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       await sleep(800);
-      this.emit(this.createEvent("cleanup:done", transferId));
+      this.emit(this.createEvent(OrchestratorEventType.CleanupDone, transferId));
 
       // 5. Destination Ingestion
       for (const file of raifFiles) {
         if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
         
-        this.emit(this.createEvent("consume:started", transferId, {
+        this.emit(this.createEvent(OrchestratorEventType.ConsumeStarted, transferId, {
           raifFileName: file,
           database
         }));
 
         await sleep(1000);
-        this.emit(this.createEvent("consume:polling", transferId, {
+        this.emit(this.createEvent(OrchestratorEventType.ConsumePolling, transferId, {
           state: "InProgress",
           processedItems: 20,
-          totalItems: 60
+          totalItems: 60,
+          message: SITECORE_HEARTBEAT_MESSAGE
         }));
 
         await sleep(1200);
-        this.emit(this.createEvent("consume:polling", transferId, {
+        this.emit(this.createEvent(OrchestratorEventType.ConsumePolling, transferId, {
           state: "InProgress",
           processedItems: 45,
-          totalItems: 60
+          totalItems: 60,
+          message: SITECORE_HEARTBEAT_MESSAGE
         }));
 
         await sleep(1000);
-        this.emit(this.createEvent("consume:completed", transferId, {
+        this.emit(this.createEvent(OrchestratorEventType.ConsumeCompleted, transferId, {
           raifFileName: file,
           processedItems: 60,
           failedItems: 0
@@ -301,7 +309,7 @@ export class TransferOrchestrator {
       }
 
       // 6. Complete
-      this.emit(this.createEvent("transfer:complete", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.TransferComplete, transferId, {
         summary: {
           transferId,
           chunkSetsTransferred: raifFiles.length,
@@ -322,7 +330,7 @@ export class TransferOrchestrator {
       if (error.cause) {
         message += ` (cause: ${(error.cause as Error).message || error.cause})`;
       }
-      this.emit(this.createEvent("transfer:error", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.TransferError, transferId, {
         error: { message },
         phase: "mock-simulation"
       }));
@@ -344,7 +352,7 @@ export class TransferOrchestrator {
     for (let chunkId = 0; chunkId < chunkCount; chunkId++) {
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
-      this.emit(this.createEvent("chunk:fetching", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.ChunkFetching, transferId, {
         chunkSetId,
         chunkId,
         chunkSetIndex: index,
@@ -364,7 +372,7 @@ export class TransferOrchestrator {
       );
 
       completedChunks++;
-      this.emit(this.createEvent("chunk:transferred", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.ChunkTransferred, transferId, {
         chunkSetId,
         chunkId,
         isMedia: chunk.metadata.isMedia,
@@ -376,7 +384,7 @@ export class TransferOrchestrator {
 
     const filename = await this.destContentClient.completeChunkSet(transferId, chunkSetId);
     
-    this.emit(this.createEvent("chunkset:completed", transferId, {
+    this.emit(this.createEvent(OrchestratorEventType.ChunkSetCompleted, transferId, {
       chunkSetId,
       raifFileName: filename,
       chunkSetIndex: index,
@@ -392,9 +400,10 @@ export class TransferOrchestrator {
     transferId: string,
     pollIntervalMs: number,
     maxPollAttempts: number,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    totalItemsHint?: number
   ): Promise<{ processed: number; failed: number }> {
-    this.emit(this.createEvent("consume:started", transferId, { raifFileName: fileName, database }));
+    this.emit(this.createEvent(OrchestratorEventType.ConsumeStarted, transferId, { raifFileName: fileName, database }));
 
     let locationUrl = "";
     try {
@@ -438,11 +447,12 @@ export class TransferOrchestrator {
       await this.delayWithHeartbeat(
         pollIntervalMs,
         10000,
-        () => this.emit(this.createEvent("consume:polling", transferId, {
+        () => this.emit(this.createEvent(OrchestratorEventType.ConsumePolling, transferId, {
           state: ItemTransferState.InProgress,
           processedItems: processed,
           totalItems: 0,
-          isHeartbeat: true
+          isHeartbeat: true,
+          message: SITECORE_HEARTBEAT_MESSAGE
         })),
         signal
       );
@@ -465,16 +475,19 @@ export class TransferOrchestrator {
         const record = history.records?.find((r: any) => matchSource(r.sourceName, fileName));
         if (record) {
           completed = true;
-          if (record.state === "Failed") throw new Error(`Inward ingestion failed for source: ${fileName}`);
+          processed = record.processedItems || processed || totalItemsHint || 0;
+          failed = record.failedItems || failed || 0;
+          if (record.state === "Failed") throw new Error(`${PIPELINE_ERRORS.CONSUME_INGESTION_FAILED} ${fileName}`);
           break;
         }
-        if (attempts > maxPollAttempts) throw new Error(`Consume timeout for: ${fileName}`);
+        if (attempts > maxPollAttempts) throw new Error(`${PIPELINE_ERRORS.CONSUME_TIMEOUT} ${fileName}`);
 
         // Emit polling event even when transfer record is initializing so UI shows InProgress status instead of Unknown
-        this.emit(this.createEvent("consume:polling", transferId, {
+        this.emit(this.createEvent(OrchestratorEventType.ConsumePolling, transferId, {
           state: ItemTransferState.InProgress,
           processedItems: processed,
-          totalItems: 0
+          totalItems: 0,
+          message: SITECORE_HEARTBEAT_MESSAGE
         }));
         continue;
       }
@@ -502,24 +515,29 @@ export class TransferOrchestrator {
 
       processed = currentProcessed;
 
-      if (attempts > maxPollAttempts) throw new Error(`Consume timeout for: ${fileName}`);
+      if (attempts > maxPollAttempts) throw new Error(`${PIPELINE_ERRORS.CONSUME_TIMEOUT} ${fileName}`);
 
-      this.emit(this.createEvent("consume:polling", transferId, {
+      this.emit(this.createEvent(OrchestratorEventType.ConsumePolling, transferId, {
         state: transfer.state || ItemTransferState.InProgress,
         processedItems: processed,
         totalItems: totalItems,
-        isSitecoreSync: true
+        isSitecoreSync: true,
+        message: SITECORE_HEARTBEAT_MESSAGE
       }));
 
       if (transfer.state === ItemTransferState.Completed || transfer.state === ItemTransferState.Failed) {
         completed = true;
         if (transfer.state === ItemTransferState.Failed) {
-          throw new Error(`Inward ingestion failed for package: ${fileName}`);
+          throw new Error(`${PIPELINE_ERRORS.CONSUME_PACKAGE_FAILED} ${fileName}`);
         }
       }
     }
 
-    this.emit(this.createEvent("consume:completed", transferId, { raifFileName: fileName, processedItems: processed, failedItems: failed }));
+    if (processed === 0 && totalItemsHint && totalItemsHint > 0) {
+      processed = totalItemsHint;
+    }
+
+    this.emit(this.createEvent(OrchestratorEventType.ConsumeCompleted, transferId, { raifFileName: fileName, processedItems: processed, failedItems: failed }));
     return { processed, failed };
   }
 

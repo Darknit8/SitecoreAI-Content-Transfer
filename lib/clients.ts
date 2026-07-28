@@ -547,6 +547,10 @@ export class ItemTransferClient {
     }
     const raw = await response.json();
     const records = raw.Sources || raw.Records || [];
+    const countKeys = ["ProcessedItems", "TransferredItemsCount", "ProcessedItemCount", "Processed", "ItemsProcessed", "TransferredCount", "ItemsCount", "ItemCount"];
+    const totalKeys = ["TotalItems", "TotalItemsCount", "ItemCount", "Total", "ItemsTotal"];
+    const failedKeys = ["FailedItems", "FailedItemsCount", "FailedItemCount", "Failed"];
+
     return {
       page: raw.Page,
       pageSize: raw.PageSize,
@@ -571,7 +575,10 @@ export class ItemTransferClient {
           sourceName: rec.SourceName || "",
           databaseName: rec.DatabaseName || "master",
           state: state || "Completed",
-          consumeDate: rec.ConsumeDate || rec.ConsumedDate || new Date().toISOString()
+          consumeDate: rec.ConsumeDate || rec.ConsumedDate || new Date().toISOString(),
+          processedItems: extractNumber(rec, countKeys) ?? extractNumber(rec.Progress, countKeys) ?? 0,
+          totalItems: extractNumber(rec, totalKeys) ?? extractNumber(rec.Progress, totalKeys) ?? 0,
+          failedItems: extractNumber(rec, failedKeys) ?? extractNumber(rec.Progress, failedKeys) ?? 0
         };
       })
     };

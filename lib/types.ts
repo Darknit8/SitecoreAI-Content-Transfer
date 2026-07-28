@@ -118,25 +118,29 @@ export interface HistoryRecord {
   databaseName: string;
   state: string;
   consumeDate: string;
+  processedItems?: number;
+  totalItems?: number;
+  failedItems?: number;
 }
 
 // ---------------------------------------------------------------------------
 // Orchestrator & Events
 // ---------------------------------------------------------------------------
 
-export type OrchestratorEventType =
-  | "transfer:created"
-  | "transfer:polling"
-  | "transfer:ready"
-  | "chunk:fetching"
-  | "chunk:transferred"
-  | "chunkset:completed"
-  | "consume:started"
-  | "consume:polling"
-  | "consume:completed"
-  | "cleanup:done"
-  | "transfer:complete"
-  | "transfer:error";
+export enum OrchestratorEventType {
+  TransferCreated = "transfer:created",
+  TransferPolling = "transfer:polling",
+  TransferReady = "transfer:ready",
+  ChunkFetching = "chunk:fetching",
+  ChunkTransferred = "chunk:transferred",
+  ChunkSetCompleted = "chunkset:completed",
+  ConsumeStarted = "consume:started",
+  ConsumePolling = "consume:polling",
+  ConsumeCompleted = "consume:completed",
+  CleanupDone = "cleanup:done",
+  TransferComplete = "transfer:complete",
+  TransferError = "transfer:error",
+}
 
 export interface OrchestratorEvent {
   type: OrchestratorEventType;

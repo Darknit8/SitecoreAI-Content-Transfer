@@ -1,8 +1,9 @@
-import { OrchestratorEvent } from "./types";
+import { OrchestratorEvent, OrchestratorEventType, TransferState } from "./types";
+import { PipelineState } from "./constants";
 
 export interface TransferProgress {
   id: string;
-  state: "running" | "completed" | "failed";
+  state: PipelineState;
   events: OrchestratorEvent[];
   startedAt: string;
   completedAt?: string;
@@ -26,21 +27,21 @@ export let mockHistory: MockHistoryRecord[] = [
     id: "consumed.mock.hist.001",
     sourceName: "content_home_backup_2026.raif",
     databaseName: "master",
-    state: "Completed",
+    state: TransferState.Completed,
     consumeDate: new Date(Date.now() - 3600000).toISOString()
   },
   {
     id: "consumed.mock.hist.002",
     sourceName: "media_library_assets_v2.raif",
     databaseName: "master",
-    state: "Completed",
+    state: TransferState.Completed,
     consumeDate: new Date(Date.now() - 7200000).toISOString()
   },
   {
     id: "consumed.mock.hist.003",
     sourceName: "failed_test_package.raif",
     databaseName: "master",
-    state: "Failed",
+    state: TransferState.Failed,
     consumeDate: new Date(Date.now() - 86400000).toISOString()
   }
 ];
@@ -61,7 +62,7 @@ class TransferStore {
   create(id: string, extra: Partial<TransferProgress> = {}): TransferProgress {
     const run: TransferProgress = {
       id,
-      state: "running",
+      state: PipelineState.Running,
       events: [],
       startedAt: new Date().toISOString(),
       ...extra
@@ -78,25 +79,25 @@ class TransferStore {
     const run = this.runs.get(id);
     if (run) {
       run.events.push(event);
-      if (event.type === "transfer:complete") {
-        run.state = "completed";
+      if (event.type === OrchestratorEventType.TransferComplete) {
+        run.state = PipelineState.Completed;
         run.completedAt = event.timestamp || new Date().toISOString();
         // Dynamically add to mockHistory database when mock runs complete
         addMockHistoryRecord({
           id: `hist.mock.${event.transferId.substring(0, 8)}`,
           sourceName: event.summary?.raifFilesGenerated?.[0] || "content-transfer-migration.raif",
           databaseName: "master",
-          state: "Completed",
+          state: TransferState.Completed,
           consumeDate: run.completedAt
         });
-      } else if (event.type === "transfer:error") {
-        run.state = "failed";
+      } else if (event.type === OrchestratorEventType.TransferError) {
+        run.state = PipelineState.Failed;
         run.completedAt = event.timestamp || new Date().toISOString();
         addMockHistoryRecord({
           id: `hist.mock.${event.transferId.substring(0, 8)}`,
           sourceName: "failed_transfer_migration.raif",
           databaseName: "master",
-          state: "Failed",
+          state: TransferState.Failed,
           consumeDate: run.completedAt
         });
       }

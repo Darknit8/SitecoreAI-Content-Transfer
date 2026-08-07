@@ -232,7 +232,7 @@ This API consumes the `.raif` files produced by the Content Transfer API and ins
 | `GET` | `/transfers` | List all active/completed transfers (paginated) |
 | `GET` | `/transfers/{transferId}` | Get detailed metrics for a specific transfer |
 | `POST` | `/transfers/databases/{databaseName}/sources` | **Start consuming** a `.raif` file into a database |
-| `PUT` | `/transfers/databases/{databaseName}/sources` | **Retry** a failed transfer |
+| `PUT` | `/transfers/databases/{databaseName}/sources/{sourceName}` | **Retry** a failed transfer |
 
 ##### Start Consuming a Source
 
@@ -340,7 +340,7 @@ sequenceDiagram
 5. **Cleanup** — `DELETE` the transfer operation from source
 6. **Consume** — Use Item Transfer API to `POST` and start consuming the `.raif` file into the destination database
 7. **Monitor & Verify** — Check transfer status, list transferred items, inspect individual items
-8. **Retry if needed** — `PUT` to retry any failed sources
+8. **Retry if needed** — `PUT /transfers/databases/{databaseName}/sources/{sourceName}` for each failed source
 9. **Review history** — `GET /history` for audit trail
 
 ---

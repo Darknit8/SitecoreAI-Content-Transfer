@@ -275,7 +275,12 @@ export default function SourcesPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setStatus({ type: "success", message: `Retry triggered: ${data.message || "scheduled."}` });
+        setStatus({
+          type: "success",
+          message: data.message || (data.retried?.length
+            ? `Re-queued ${data.retried.length} failed source(s).`
+            : "Retry completed."),
+        });
         if (destEnv === "Production") {
           setVerifiedPassword(passwordToUse);
         }
@@ -680,7 +685,7 @@ export default function SourcesPage() {
               <div className="space-y-1">
                 <h3 className="text-lg font-bold text-slate-900">Retry Failed Imports</h3>
                 <p className="text-sm text-slate-500">
-                  Are you sure you want to retry all failed import operations for the destination database <strong className="text-slate-800">"master"</strong>?
+                  Re-queue each failed source on database <strong className="text-slate-800">"{DEFAULT_DATABASE}"</strong> via Sitecore&apos;s per-source retry endpoint.
                 </p>
               </div>
             </div>

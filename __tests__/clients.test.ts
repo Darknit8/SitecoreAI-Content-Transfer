@@ -102,5 +102,54 @@ describe("ItemTransferClient", () => {
       expect(history.records).toBeDefined();
       expect(history.records.length).toBeGreaterThan(0);
     });
+
+    it("should retry a failed source by sourceName in mock mode", async () => {
+      const result = await client.retryFailed("master", "content-transfer-mock.raif");
+      expect(result).toEqual({
+        databaseName: "master",
+        sourceName: "content-transfer-mock.raif",
+      });
+    });
+  });
+
+  describe("Live Mode", () => {
+    const config = {
+      host: "api.sitecore.com",
+      clientId: "client-id",
+      clientSecret: "client-secret",
+    };
+    let client: ItemTransferClient;
+
+    beforeEach(() => {
+      client = new ItemTransferClient(config);
+      vi.stubGlobal("fetch", vi.fn());
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("should PUT retry to .../sources/{sourceName}", async () => {
+      const fetchMock = vi.mocked(fetch).mockResolvedValue({
+        status: 200,
+        ok: true,
+        json: async () => ({
+          DatabaseName: "master",
+          SourceName: "failed-package.raif",
+        }),
+      } as Response);
+
+      const result = await client.retryFailed("master", "failed-package.raif");
+
+      expect(result.sourceName).toBe("failed-package.raif");
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://api.sitecore.com/sitecore/shell/api/v3/ItemsTransfer/transfers/databases/master/sources/failed-package.raif",
+        expect.objectContaining({ method: "PUT" })
+      );
+    });
+
+    it("should require sourceName for retry", async () => {
+      await expect(client.retryFailed("master", "")).rejects.toThrow(SitecoreApiError);
+    });
   });
 });

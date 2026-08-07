@@ -76,6 +76,8 @@ export enum ItemTransferState {
   InProgress = "InProgress",
   Completed = "Completed",
   Failed = "Failed",
+  Discarded = "Discarded",
+  Unknown = "Unknown"
 }
 
 export interface TransferStatusResult {

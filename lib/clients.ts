@@ -231,8 +231,8 @@ function extractNumber(obj: any, keys: string[]): number | undefined {
   return undefined;
 }
 
-function normalizeItemTransferState(state: any): ItemTransferState {
-  if (!state) return ItemTransferState.InProgress;
+export function normalizeItemTransferState(state: any): ItemTransferState {
+  if (!state) return ItemTransferState.Unknown;
   const str = String(state).trim();
   const s = str.toLowerCase().replace(/[\s_\-]+/g, "");
   if (s === "finished" || s === "completed" || s === "done" || s === "success" || s === "succeeded") {
@@ -244,7 +244,13 @@ function normalizeItemTransferState(state: any): ItemTransferState {
   if (s === "queued" || s === "pending" || s === "waiting" || s === "scheduled") {
     return ItemTransferState.Queued;
   }
-  return ItemTransferState.InProgress;
+  if (s === "discarded") {
+    return ItemTransferState.Discarded;
+  }
+  if (s === "inprogress" || s === "running") {
+    return ItemTransferState.InProgress;
+  }
+  return ItemTransferState.Unknown;
 }
 
 // ============================================================================
@@ -557,25 +563,26 @@ export class ItemTransferClient {
       pageSize: raw.PageSize,
       totalCount: raw.TotalCount,
       records: records.map((rec: any) => {
-        let state = rec.State || rec.TransferState;
-        if (!state && Array.isArray(rec.Events) && rec.Events.length > 0) {
+        let state;
+
+        if (Array.isArray(rec.Events) && rec.Events.length > 0) {
           const sortedEvents = [...rec.Events].sort(
-            (a, b) => new Date(a.Date).getTime() - new Date(b.Date).getTime()
+            (a, b) => new Date(a.Date || 0).getTime() - new Date(b.Date || 0).getTime()
           );
           const latestEvent = sortedEvents[sortedEvents.length - 1];
-          if (latestEvent.Name === "Finished") {
-            state = "Completed";
-          } else if (latestEvent.Name === "Failed") {
-            state = "Failed";
-          } else {
-            state = latestEvent.Name;
-          }
+          state = latestEvent?.Name;
         }
+
+        // Fallback for mock records or variations not strictly adhering to schema
+        if (!state) {
+          state = rec.State || rec.TransferState || rec.Status || rec.TransferStatus || rec.ItemTransferState || "Unknown";
+        }
+
         return {
           id: rec.Name || rec.Id || "unknown",
           sourceName: rec.SourceName || "",
           databaseName: rec.DatabaseName || DEFAULT_DATABASE,
-          state: state || "Completed",
+          state: normalizeItemTransferState(state),
           consumeDate: rec.ConsumeDate || rec.ConsumedDate || new Date().toISOString(),
           processedItems: extractNumber(rec, countKeys) ?? extractNumber(rec.Progress, countKeys) ?? 0,
           totalItems: extractNumber(rec, totalKeys) ?? extractNumber(rec.Progress, totalKeys) ?? 0,

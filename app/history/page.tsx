@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { History, Calendar, CheckCircle2, XCircle, ChevronLeft, ChevronRight, RefreshCw, AlertTriangle, Shield, AlertCircle } from "lucide-react";
+import { History, Calendar, CheckCircle2, XCircle, ChevronLeft, ChevronRight, RefreshCw, AlertTriangle, Shield, AlertCircle, Loader2, Clock } from "lucide-react";
 import { CustomSelect } from "../components/CustomSelect";
-import { TransferState } from "@/lib/types";
+import { TransferState, ItemTransferState } from "@/lib/types";
 import { HTTP_HEADERS } from "@/lib/constants";
+import { normalizeItemTransferState } from "@/lib/clients";
 
 // ── Auth Modal ─────────────────────────────────────────────────────────────
 function ProductionAuthModal({
@@ -74,6 +75,62 @@ function ProductionAuthModal({
         </div>
       </div>
     </div>
+  );
+}
+
+function renderStateBadge(stateRaw: any) {
+  const normalized = normalizeItemTransferState(stateRaw);
+
+  if (normalized === ItemTransferState.Completed) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200/50 px-2 py-0.5 rounded-full">
+        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+        Success
+      </span>
+    );
+  }
+
+  if (normalized === ItemTransferState.InProgress) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs text-amber-700 font-semibold bg-amber-50 border border-amber-200/50 px-2 py-0.5 rounded-full">
+        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+        In Progress
+      </span>
+    );
+  }
+
+  if (normalized === ItemTransferState.Queued) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-sky-700 font-semibold bg-sky-50 border border-sky-200/50 px-2 py-0.5 rounded-full">
+        <Clock className="w-3.5 h-3.5 text-sky-500" />
+        Queued
+      </span>
+    );
+  }
+
+  if (normalized === ItemTransferState.Discarded) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-slate-700 font-semibold bg-slate-100 border border-slate-300/50 px-2 py-0.5 rounded-full">
+        <AlertCircle className="w-3.5 h-3.5 text-slate-500" />
+        Discarded
+      </span>
+    );
+  }
+
+  if (normalized === ItemTransferState.Unknown) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-slate-500 font-semibold bg-slate-50 border border-slate-200/50 px-2 py-0.5 rounded-full">
+        <AlertCircle className="w-3.5 h-3.5 text-slate-400" />
+        Unknown
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 text-xs text-rose-700 font-semibold bg-rose-50 border border-rose-200/50 px-2 py-0.5 rounded-full">
+      <XCircle className="w-3.5 h-3.5 text-rose-500" />
+      Failed
+    </span>
   );
 }
 
@@ -289,17 +346,7 @@ export default function HistoryPage() {
                     <td className="px-6 py-4 font-medium text-slate-800">{rec.sourceName}</td>
                     <td className="px-6 py-4 text-slate-500">{rec.databaseName}</td>
                     <td className="px-6 py-4">
-                      {rec.state === TransferState.Completed ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-semibold bg-emerald-55 border border-emerald-250/20 px-2 py-0.5 rounded-full">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                          Success
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-rose-700 font-semibold bg-rose-55 border border-rose-250/20 px-2 py-0.5 rounded-full">
-                          <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                          Failed
-                        </span>
-                      )}
+                      {renderStateBadge(rec.state)}
                     </td>
                     <td className="px-6 py-4 text-slate-500 text-xs flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />

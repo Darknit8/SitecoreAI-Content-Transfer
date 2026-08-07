@@ -137,10 +137,11 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "retry") {
-      const { database } = body;
+      const { database, sourceName } = body;
       const db = database || DEFAULT_DATABASE;
 
-      const result = await client.retryFailed(db);
+      // Official API requires sourceName per retry. When omitted, retry each Failed transfer.
+      const result = await client.retryFailedImports(db, sourceName);
       return NextResponse.json(result);
     }
 

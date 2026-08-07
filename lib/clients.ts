@@ -436,32 +436,92 @@ export class ItemTransferClient {
     return response.headers.get("Location") || "";
   }
 
-  async retryFailed(databaseName: string): Promise<any> {
+  /**
+   * Retry a failed source for a database.
+   * Official: PUT /transfers/databases/{databaseName}/sources/{sourceName}
+   * Only sources with TransferState Failed can be retried.
+   */
+  async retryFailed(databaseName: string, sourceName: string): Promise<{ databaseName: string; sourceName: string }> {
+    if (!sourceName) {
+      throw new SitecoreApiError("sourceName is required to retry a failed transfer", 400, "/transfers/databases/{databaseName}/sources/{sourceName}");
+    }
+
+    const cleanSource = sourceName.split("/").pop() || sourceName;
+
     if (this.isMock) {
-      return { Message: "Successfully re-queued 0 failed files in Mock Mode." };
+      return { databaseName, sourceName: cleanSource };
     }
 
-    const path = `/transfers/databases/${encodeURIComponent(databaseName)}/sources`;
-    let response = await this.request(path, { method: "PUT" });
-
-    // Fallback: If target Sitecore API rejects PUT with 405, try POST
-    if (response.status === 405) {
-      response = await this.request(path, { method: "POST" });
-    }
+    const path = `/transfers/databases/${encodeURIComponent(databaseName)}/sources/${encodeURIComponent(cleanSource)}`;
+    const response = await this.request(path, { method: "PUT" });
 
     if (!response.ok) {
       const errText = await response.text();
-      if (response.status === 405) {
-        throw new SitecoreApiError(
-          `Target Sitecore API returned 405 (Method Not Allowed). The endpoint '${path}' does not accept PUT/POST retry requests or no failed imports are currently queued on the target instance.`,
-          response.status,
-          path,
-          errText
-        );
-      }
       throw new SitecoreApiError(`Retry failed: ${response.statusText}`, response.status, path, errText);
     }
-    return response.json();
+
+    // Prefer official RetryResult fields; fall back if body is empty
+    try {
+      const raw = await response.json();
+      return {
+        databaseName: raw.DatabaseName || databaseName,
+        sourceName: raw.SourceName || cleanSource,
+      };
+    } catch {
+      return { databaseName, sourceName: cleanSource };
+    }
+  }
+
+  /**
+   * Retry one source, or every Failed transfer currently listed for the destination.
+   */
+  async retryFailedImports(
+    databaseName: string,
+    sourceName?: string
+  ): Promise<{ retried: string[]; skipped: string[]; message: string }> {
+    if (sourceName) {
+      const result = await this.retryFailed(databaseName, sourceName);
+      return {
+        retried: [result.sourceName],
+        skipped: [],
+        message: `Re-queued failed source: ${result.sourceName}`,
+      };
+    }
+
+    const page = await this.listTransfers(1, 50);
+    const failed = (page.transfers || []).filter(
+      (t: { state?: ItemTransferState; sourceName?: string }) =>
+        t.state === ItemTransferState.Failed && t.sourceName
+    );
+
+    if (failed.length === 0) {
+      return {
+        retried: [],
+        skipped: [],
+        message: "No failed imports found to retry.",
+      };
+    }
+
+    const retried: string[] = [];
+    const skipped: string[] = [];
+
+    for (const t of failed) {
+      try {
+        const result = await this.retryFailed(databaseName, t.sourceName);
+        retried.push(result.sourceName);
+      } catch {
+        skipped.push(t.sourceName);
+      }
+    }
+
+    return {
+      retried,
+      skipped,
+      message:
+        retried.length > 0
+          ? `Re-queued ${retried.length} failed source(s)${skipped.length ? `; ${skipped.length} skipped` : ""}.`
+          : "No failed imports could be re-queued.",
+    };
   }
 
   async listBlobSources(page = 1, pageSize = 50): Promise<any> {

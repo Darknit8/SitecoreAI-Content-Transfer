@@ -1,0 +1,620 @@
+{
+  "info": {
+    "_postman_id": "1ee48863-0fd4-4e9b-885d-31f58d03d191",
+    "name": "SitecoreAI Content Transfer Postman",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "850324"
+  },
+  "item": [
+    {
+      "name": "Source",
+      "item": [
+        {
+          "name": "DEV-GetJWT",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "type": "text",
+                  "key": "client_id",
+                  "value": "sourceclientid"
+                },
+                {
+                  "type": "text",
+                  "key": "client_secret",
+                  "value": "sourceclientsecret"
+                },
+                {
+                  "type": "text",
+                  "key": "grant_type",
+                  "value": "client_credentials"
+                },
+                {
+                  "type": "text",
+                  "key": "audience",
+                  "value": "https://api.sitecorecloud.io"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://auth.sitecorecloud.io/oauth/token",
+              "protocol": "https",
+              "host": [
+                "auth",
+                "sitecorecloud",
+                "io"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Generated from cURL:   curl -X POST 'https://auth.sitecorecloud.io/oauth/token' \\\r\n  --header 'Content-Type: application/x-www-form-urlencoded' \\\r\n  --data-urlencode 'client_id={YOUR_CLIENT_ID}' \\\r\n  --data-urlencode 'client_secret={YOUR_CLIENT_SECRET}' \\\r\n  --data-urlencode 'grant_type=client_credentials' \\\r\n  --data-urlencode 'audience=https://api.sitecorecloud.io'"
+          },
+          "response": []
+        },
+        {
+          "name": "start the transfer",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{source_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer <YOUR_JWT_HERE>"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"Configuration\": {\r\n      \"DataTrees\": [\r\n        {\r\n          \"ItemPath\": \"/sitecore/content/Home/A test Industry Detail\",\r\n          \"Scope\": \"ItemAndDescendants\",\r\n          \"MergeStrategy\": \"OverrideExistingItem\"\r\n        }\r\n      ],\r\n      \"Database\": \"master\"\r\n    },\r\n    \"TransferId\": \"12345678-1234-1234-1234-123456789abc\"\r\n  }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{yoursource}}/sitecore/api/content/transfer/v1/transfers",
+              "protocol": "https",
+              "host": [
+                "{{yoursource}}"
+              ],
+              "path": [
+                "sitecore",
+                "api",
+                "content",
+                "transfer",
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "Generated from cURL: curl -i -X POST \\\r\n  https://cm.your-tenant.sitecorecloud.io/sitecore/api/content/transfer/v1/transfers \\\r\n  -H 'Authorization: Bearer <YOUR_JWT_HERE>' \\\r\n  -H 'Content-Type: application/json' \\\r\n  -d '{\r\n    \"Configuration\": {\r\n      \"DataTrees\": [\r\n        {\r\n          \"ItemPath\": \"/sitecore/content/Home\",\r\n          \"Scope\": \"1\",\r\n          \"MergeStrategy\": \"1\"\r\n        },\r\n        {\r\n          \"ItemPath\": \"/sitecore/media library/Images\",\r\n          \"Scope\": \"0\",\r\n          \"MergeStrategy\": \"2\"\r\n        }\r\n      ],\r\n      \"Database\": \"master\"\r\n    },\r\n    \"TransferId\": \"12345678-1234-1234-1234-123456789abc\"\r\n  }'"
+          },
+          "response": []
+        },
+        {
+          "name": "GetTransferInformation",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{source_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{yoursource}}/sitecore/api/content/transfer/v1/transfers/12345678-1234-1234-1234-123456789abc/status",
+              "protocol": "https",
+              "host": [
+                "{{yoursource}}"
+              ],
+              "path": [
+                "sitecore",
+                "api",
+                "content",
+                "transfer",
+                "v1",
+                "transfers",
+                "12345678-1234-1234-1234-123456789abc",
+                "status"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GetChunk",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{source_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{yoursource}}/sitecore/api/content/transfer/v1/transfers/12345678-1234-1234-1234-123456789abc/chunksets/d7a0d353-f0b2-4c83-9e08-e3ea07a660b7/chunks/0",
+              "protocol": "https",
+              "host": [
+                "{{yoursource}}"
+              ],
+              "path": [
+                "sitecore",
+                "api",
+                "content",
+                "transfer",
+                "v1",
+                "transfers",
+                "12345678-1234-1234-1234-123456789abc",
+                "chunksets",
+                "d7a0d353-f0b2-4c83-9e08-e3ea07a660b7",
+                "chunks",
+                "0"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Destination",
+      "item": [
+        {
+          "name": "QA-GetJWT",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "type": "text",
+                  "key": "client_id",
+                  "value": "destinationclientid"
+                },
+                {
+                  "type": "text",
+                  "key": "client_secret",
+                  "value": "destinationclientsecret"
+                },
+                {
+                  "type": "text",
+                  "key": "grant_type",
+                  "value": "client_credentials"
+                },
+                {
+                  "type": "text",
+                  "key": "audience",
+                  "value": "https://api.sitecorecloud.io"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://auth.sitecorecloud.io/oauth/token",
+              "protocol": "https",
+              "host": [
+                "auth",
+                "sitecorecloud",
+                "io"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Generated from cURL:   curl -X POST 'https://auth.sitecorecloud.io/oauth/token' \\\r\n  --header 'Content-Type: application/x-www-form-urlencoded' \\\r\n  --data-urlencode 'client_id={YOUR_CLIENT_ID}' \\\r\n  --data-urlencode 'client_secret={YOUR_CLIENT_SECRET}' \\\r\n  --data-urlencode 'grant_type=client_credentials' \\\r\n  --data-urlencode 'audience=https://api.sitecorecloud.io'"
+          },
+          "response": []
+        },
+        {
+          "name": "SendChunkFromSourcetoDest",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": "/D:/OnD/OneDrive - Edynamic Softech Solution Pvt. Ltd/Desktop/response.bin"
+              }
+            },
+            "url": {
+              "raw": "https://{{yourdestination}}/sitecore/api/content/transfer/v1/transfers/12345678-1234-1234-1234-123456789abc/chunksets/d7a0d353-f0b2-4c83-9e08-e3ea07a660b7/chunks/0?isMedia=false",
+              "protocol": "https",
+              "host": [
+                "{{yourdestination}}"
+              ],
+              "path": [
+                "sitecore",
+                "api",
+                "content",
+                "transfer",
+                "v1",
+                "transfers",
+                "12345678-1234-1234-1234-123456789abc",
+                "chunksets",
+                "d7a0d353-f0b2-4c83-9e08-e3ea07a660b7",
+                "chunks",
+                "0"
+              ],
+              "query": [
+                {
+                  "key": "isMedia",
+                  "value": "false"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "CompleteaChunkset",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://{{yourdestination}}/sitecore/api/content/transfer/v1/transfers/12345678-1234-1234-1234-123456789abc/chunksets/d7a0d353-f0b2-4c83-9e08-e3ea07a660b7/complete",
+              "protocol": "https",
+              "host": [
+                "{{yourdestination}}"
+              ],
+              "path": [
+                "sitecore",
+                "api",
+                "content",
+                "transfer",
+                "v1",
+                "transfers",
+                "12345678-1234-1234-1234-123456789abc",
+                "chunksets",
+                "d7a0d353-f0b2-4c83-9e08-e3ea07a660b7",
+                "complete"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ConsumeRaif",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "https://{{yourdestination}}/sitecore/shell/api/v3/ItemsTransfer/transfers/databases/master/sources?blobName=contentTransfer-12345678-1234-1234-1234-123456789abc-d7a0d353-f0b2-4c83-9e08-e3ea07a660b7.raif",
+              "protocol": "https",
+              "host": [
+                "{{yourdestination}}"
+              ],
+              "path": [
+                "sitecore",
+                "shell",
+                "api",
+                "v3",
+                "ItemsTransfer",
+                "transfers",
+                "databases",
+                "master",
+                "sources"
+              ],
+              "query": [
+                {
+                  "key": "blobName",
+                  "value": "contentTransfer-12345678-1234-1234-1234-123456789abc-d7a0d353-f0b2-4c83-9e08-e3ea07a660b7.raif"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GetCompletedTransfers",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{yourdestination}}/sitecore/shell/api/v3/ItemsTransfer/transfers?page=1&pageSize=50",
+              "protocol": "https",
+              "host": [
+                "{{yourdestination}}"
+              ],
+              "path": [
+                "sitecore",
+                "shell",
+                "api",
+                "v3",
+                "ItemsTransfer",
+                "transfers"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "50"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DetailOfInMemory",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{yourdestination}}/sitecore/shell/api/v3/ItemsTransfer/transfers/consumed.20260704 164933 3024939.79b5bdfd-679d-4a06-aea9-c0521874792d",
+              "protocol": "https",
+              "host": [
+                "{{yourdestination}}"
+              ],
+              "path": [
+                "sitecore",
+                "shell",
+                "api",
+                "v3",
+                "ItemsTransfer",
+                "transfers",
+                "consumed.20260704 164933 3024939.79b5bdfd-679d-4a06-aea9-c0521874792d"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GetAllBlobs",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{yourdestination}}/sitecore/shell/api/v3/ItemsTransfer/sources/blobs",
+              "protocol": "https",
+              "host": [
+                "{{yourdestination}}"
+              ],
+              "path": [
+                "sitecore",
+                "shell",
+                "api",
+                "v3",
+                "ItemsTransfer",
+                "sources",
+                "blobs"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GetHistory",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{yourdestination}}/sitecore/shell/api/v3/ItemsTransfer/history",
+              "protocol": "https",
+              "host": [
+                "{{yourdestination}}"
+              ],
+              "path": [
+                "sitecore",
+                "shell",
+                "api",
+                "v3",
+                "ItemsTransfer",
+                "history"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DeleteBlob",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "https://{{yourdestination}}/sitecore/shell/api/v3/ItemsTransfer/sources/blobs/contentTransfer-c7928039-9771-42c9-876f-4b3a525d874d-9e28a8a0-3cda-4b04-8f8d-8f39229d8163.raif",
+              "protocol": "https",
+              "host": [
+                "{{yourdestination}}"
+              ],
+              "path": [
+                "sitecore",
+                "shell",
+                "api",
+                "v3",
+                "ItemsTransfer",
+                "sources",
+                "blobs",
+                "contentTransfer-c7928039-9771-42c9-876f-4b3a525d874d-9e28a8a0-3cda-4b04-8f8d-8f39229d8163.raif"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "source_token",
+      "value": ""
+    },
+    {
+      "key": "yoursource",
+      "value": ""
+    },
+    {
+      "key": "yourdestination",
+      "value": ""
+    },
+    {
+      "key": "destination_token",
+      "value": "",
+      "type": "default"
+    }
+  ]
+}

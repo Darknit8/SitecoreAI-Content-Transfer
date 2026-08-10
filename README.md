@@ -96,7 +96,11 @@ To protect live customer environments and prevent accidental database updates, t
 
 ## ⚙️ Configuration & Environment Variables
 
-Create a file named `.env.local` in the project root to configure credentials. By default, hostnames containing `mock` or `local` will trigger the built-in **Offline Simulation Mode** for local testing without querying live Sitecore endpoints.
+Create a file named `.env.local` in the project root (or simply copy/rename `.env.example` to `.env.local`) to configure credentials. By default, hostnames containing `mock` or `local` will trigger the built-in **Offline Simulation Mode** for local testing without querying live Sitecore endpoints.
+
+### Obtaining Credentials
+- **Host Name:** This is your XM Cloud (XMC) environment URL without the \`https://\` prefix (e.g., \`xmc-your-env.sitecorecloud.io\`). The backend will automatically add it.
+- **Client ID & Secret:** Log in to the [Sitecore Cloud Portal](https://portal.sitecorecloud.io), navigate to your Organization's **Credentials** (or Automation Clients) section, and create a new client.
 
 | Environment Variable | Description | Default / Example |
 |----------------------|-------------|-------------------|

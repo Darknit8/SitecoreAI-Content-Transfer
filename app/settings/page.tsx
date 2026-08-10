@@ -65,26 +65,26 @@ export default function SettingsPage() {
                   <h3 className="font-bold text-slate-700 text-xs uppercase tracking-wider mb-1">1. Clone GitHub Repository</h3>
                   <p className="text-xs text-slate-500 mb-2">Clone the source code repository from GitHub and navigate into it:</p>
                   <pre className="bg-slate-900 p-3 rounded-lg text-[11px] font-mono text-slate-100 whitespace-pre-wrap select-all">
-{`git clone https://github.com/Darknit8/SitecoreAI-Content-Transfer.git
+                    {`git clone https://github.com/Darknit8/SitecoreAI-Content-Transfer.git
 cd SitecoreAI-Content-Transfer`}
                   </pre>
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-700 text-xs uppercase tracking-wider mb-1">2. Create Environment Variable File</h3>
-                  <p className="text-xs text-slate-500 mb-2">Create a new file named <code className="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono font-semibold text-indigo-700">.env.local</code> in the root folder of the project. Fill it with the variables shown in the configuration panel on the right.</p>
+                  <p className="text-xs text-slate-500 mb-2">Create a new file named <code className="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono font-semibold text-indigo-700">.env.local</code> in the root folder of the project (or rename <code className="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono font-semibold text-indigo-700">.env.example</code> to <code className="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono font-semibold text-indigo-700">.env.local</code>). Fill it with the variables shown in the configuration panel on the right.</p>
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-700 text-xs uppercase tracking-wider mb-1">3. Install Dependencies</h3>
                   <p className="text-xs text-slate-500 mb-2">Install all project dependencies using npm:</p>
                   <pre className="bg-slate-900 p-3 rounded-lg text-xs font-mono text-slate-100 whitespace-pre-wrap select-all">
-{`npm install`}
+                    {`npm install`}
                   </pre>
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-700 text-xs uppercase tracking-wider mb-1">4. Start Development Server</h3>
                   <p className="text-xs text-slate-500 mb-2">Launch the Next.js server locally in development mode:</p>
                   <pre className="bg-slate-900 p-3 rounded-lg text-xs font-mono text-slate-100 whitespace-pre-wrap select-all">
-{`npm run dev`}
+                    {`npm run dev`}
                   </pre>
                   <p className="text-xs text-indigo-500 mt-1.5 font-semibold">
                     ➜ Server will run on: <a href="http://localhost:3000" target="_blank" rel="noopener noreferrer" className="underline hover:text-indigo-650 transition-colors">http://localhost:3000</a>
@@ -109,10 +109,29 @@ cd SitecoreAI-Content-Transfer`}
                     <strong className="font-bold">Server Restart Required:</strong> Because Next.js loads environment variables only at startup, you <strong className="font-bold">must restart the server</strong> (press <kbd className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[10px] border border-amber-200">Ctrl + C</kbd> in your terminal, and run <code className="font-mono text-xs">npm run dev</code> again) after modifying <code className="font-mono text-xs">.env.local</code>.
                   </div>
                 </div>
+
+                <div>
+                  <h3 className="font-bold text-slate-700 text-xs uppercase tracking-wider mb-2">Where to find Credentials</h3>
+                  <ul className="text-xs text-slate-600 list-disc list-inside space-y-1.5 ml-1 mb-3">
+                    <li>
+                      <strong>Host Name:</strong> This is your XM Cloud (XMC) environment URL without the <code className="font-mono bg-slate-100 px-1 py-0.5 rounded text-[10px]">https://</code> prefix (e.g., <code className="font-mono bg-slate-100 px-1 py-0.5 rounded text-[10px]">xmc-your-env.sitecorecloud.io</code>).
+                    </li>
+                    <li>
+                      <strong>Client ID & Secret:</strong> Log in to the <a href="https://portal.sitecorecloud.io" target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline font-medium">Sitecore Cloud Portal</a>, navigate to your Organization's <strong>Credentials</strong> (or Automation Clients) section, and create a new Automation client.
+                    </li>
+                  </ul>
+                </div>
+
                 <div>
                   <span className="block text-xs font-bold text-slate-500 mb-1.5">Example `.env.local` contents:</span>
                   <pre className="bg-slate-900 p-4 pb-6 rounded-lg text-xs font-mono text-slate-100 whitespace-pre-wrap select-all max-h-[260px] overflow-y-auto leading-normal">
-{`# Dev Environment Settings
+                    {`# ==================================================
+# CREDENTIALS INSTRUCTIONS:
+# - Host Name: This is your XM Cloud (XMC) environment URL without the \`https://\` prefix (e.g., xmc-your-env.sitecorecloud.io).
+# - Client ID & Secret: Log in to the Sitecore Cloud Portal, navigate to your Organization's Credentials (or Automation Clients) section, and create a new client.
+# ==================================================
+
+# Dev Environment Settings
 SCT_DEV_HOST=xmc-source.mock
 SCT_DEV_CLIENT_ID=mock-source-client-id
 SCT_DEV_CLIENT_SECRET=mock-source-client-secret

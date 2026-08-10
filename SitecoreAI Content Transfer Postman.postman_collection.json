@@ -10,7 +10,7 @@
       "name": "Source",
       "item": [
         {
-          "name": "DEV-GetJWT",
+          "name": "Source-GetJWT",
           "request": {
             "auth": {
               "type": "bearer",
@@ -202,7 +202,7 @@
       "name": "Destination",
       "item": [
         {
-          "name": "QA-GetJWT",
+          "name": "Destination-GetJWT",
           "request": {
             "auth": {
               "type": "bearer",
